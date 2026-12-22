@@ -7,7 +7,9 @@
   "scripts": {
     "compile": "node src/compile.mjs",
     "test": "node --test tests/*.test.mjs",
-    "glass": "node src/glass/server.mjs"
+    "glass": "node src/glass/server.mjs",
+    "daemon": "node src/daemon.mjs",
+    "probe:4663": "node src/daemon.mjs --once"
   },
   "dependencies": {
     "ethers": "6.17.0"

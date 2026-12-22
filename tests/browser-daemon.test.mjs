@@ -242,3 +242,59 @@ test("Glass Telemetry Console serves HTTP 200 on /, /api/telemetry, and /healthz
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test("readLiveRobinhoodState decodes ArbSys, ArbGasInfo 6-tuple, anchor bytecodeHashes, and feeds async Glass server", async () => {
+  const { AbiCoder } = await import("ethers");
+  const { readLiveRobinhoodState } = await import("../src/browser/live-chain-reader.mjs");
+
+  const coder = AbiCoder.defaultAbiCoder();
+  const mockGasHex = coder.encode(
+    ["uint256", "uint256", "uint256", "uint256", "uint256", "uint256"],
+    [100_000_000n, 500_000_000n, 20_000n, 100_000_000n, 0n, 100_000_000n]
+  );
+
+  const mockFetch = async (_url, opts) => {
+    const req = JSON.parse(opts.body);
+    let result = "0x";
+    if (req.method === "eth_chainId") result = "0x1237";
+    else if (req.method === "eth_call" && req.params[0].data === "0xa3b1b31d") result = "0x896cf69";
+    else if (req.method === "eth_call" && req.params[0].data === "0x41b247a8") result = mockGasHex;
+    else if (req.method === "eth_getCode") result = "0x60806040";
+    else if (req.method === "eth_getBalance") result = "0xde0b6b3a7640000"; // 1 ETH
+    return {
+      ok: true,
+      json: async () => ({ jsonrpc: "2.0", id: req.id, result }),
+    };
+  };
+
+  const state = await readLiveRobinhoodState({
+    rpcUrl: "https://mock.rpc",
+    sovereignAccountAddress: "0x0000000000000000000000000000000000000001",
+    fetchFn: mockFetch,
+  });
+
+  assert.equal(state.chainId, 4663);
+  assert.equal(state.arbBlockNumber, "144101225");
+  assert.equal(state.gasPricesWei.perL2TxWei, "100000000");
+  assert.equal(state.gasPricesWei.perL1CalldataByteWei, "500000000");
+  assert.equal(state.sovereignBalance.eth, "1.0");
+  for (const name of ["entryPointV08", "safe4337ModuleV03", "lighterRh", "chainlinkDataStreamsVerifier"]) {
+    assert.equal(state.verifiedAnchors[name].deployed, true);
+    assert.equal(state.verifiedAnchors[name].codeBytes, 4);
+    assert.ok(state.verifiedAnchors[name].bytecodeHash.startsWith("0x"));
+  }
+
+  const server = createGlassServer({
+    getTelemetry: async () => ({ liveChain: state, auditChain: { valid: true, count: 1 } }),
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/api/telemetry`);
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.liveChain.arbBlockNumber, "144101225");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

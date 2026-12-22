@@ -70,13 +70,14 @@ export function createDefaultTelemetryProvider() {
       netAfterBurnUsd: 0.0,
       burnByCategory: { data_feed: 0, inference: 0, sub_agent: 0 },
     },
+    liveChain: null,
     auditChain: devtools.verifyChain(),
     decisionStream: devtools.recent(25),
   });
 }
 
 export function createGlassServer({ getTelemetry = createDefaultTelemetryProvider() } = {}) {
-  return http.createServer((req, res) => {
+  return http.createServer(async (req, res) => {
     const urlPath = (req.url || "/").split("?")[0];
 
     if (urlPath === "/healthz") {
@@ -86,11 +87,17 @@ export function createGlassServer({ getTelemetry = createDefaultTelemetryProvide
     }
 
     if (urlPath === "/api/telemetry") {
-      res.writeHead(200, {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "no-store",
-      });
-      res.end(JSON.stringify(getTelemetry()));
+      try {
+        const payload = await getTelemetry();
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+        });
+        res.end(JSON.stringify(payload));
+      } catch (err) {
+        res.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: String(err?.message || err) }));
+      }
       return;
     }
 
