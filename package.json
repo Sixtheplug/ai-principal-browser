@@ -1,0 +1,23 @@
+{
+  "name": "ai-principal-browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI Principal Capital Browser on Robinhood Chain (4663): 96 KB ERC-4337 policy firewall, dual-zone perception, counterparty resolver, x402 HTTP 402 interceptor, pre-flight simulator, dual-venue execution router (Spot + Lighter RH), and read-only Glass telemetry console.",
+  "scripts": {
+    "compile": "node src/compile.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "glass": "node src/glass/server.mjs"
+  },
+  "dependencies": {
+    "ethers": "6.17.0"
+  },
+  "devDependencies": {
+    "@ethereumjs/block": "10.2.0",
+    "@ethereumjs/common": "10.2.0",
+    "@ethereumjs/tx": "10.2.0",
+    "@ethereumjs/util": "10.2.0",
+    "@ethereumjs/vm": "10.2.0",
+    "solc": "0.8.30"
+  }
+}

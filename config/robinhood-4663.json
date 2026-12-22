@@ -1,0 +1,47 @@
+{
+  "mainnet": {
+    "chainId": 4663,
+    "name": "Robinhood Chain Mainnet",
+    "rpcUrl": "https://rpc.mainnet.chain.robinhood.com",
+    "sequencerRpcUrl": "https://sequencer.mainnet.chain.robinhood.com",
+    "sequencerFeedWs": "wss://feed.mainnet.chain.robinhood.com",
+    "delayedSequencerFeedLatencyMs": 500
+  },
+  "testnet": {
+    "chainId": 46630,
+    "name": "Robinhood Chain Testnet"
+  },
+  "limits": {
+    "maxContractBytecodeBytes": 98304,
+    "fifoRoundMs": 100,
+    "sequencerGracePeriodSec": 3600,
+    "defaultOracleHeartbeatSec": 3600
+  },
+  "precompiles": {
+    "arbSys": "0x0000000000000000000000000000000000000064",
+    "arbGasInfo": "0x000000000000000000000000000000000000006C"
+  },
+  "deployments": {
+    "entryPointV08": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
+    "safe4337ModuleV03": "0x75cf11467937ce3F2f357CE24ffc3DBF8fD5c226",
+    "chainlinkDataStreamsVerifier": "0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7",
+    "rhAssetsApi": "https://api.robinhood.com/rhj/assets"
+  },
+  "lighterRh": {
+    "contractAddress": "0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d",
+    "signingChainId": 466324,
+    "apiUrl": "https://api.rh.lighter.xyz",
+    "wsUrl": "wss://api.rh.lighter.xyz/stream",
+    "marginAsset": "USDG",
+    "allowedApiKeyRanges": [
+      [4, 156],
+      [158, 254]
+    ],
+    "reservedApiKeyIndexes": [0, 1, 2, 3, 157]
+  },
+  "primaryLiquidityWindow": {
+    "timezone": "Europe/Berlin",
+    "open": "Monday 02:00 CET/CEST",
+    "close": "Saturday 02:00 CET/CEST"
+  }
+}

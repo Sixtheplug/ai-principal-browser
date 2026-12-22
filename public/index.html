@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Principal Browser — Glass Solvency &amp; Telemetry Console</title>
+  <meta name="description" content="Read-only human viewport into the AI Principal Capital Browser on Robinhood Chain (4663): chain-verified NAV, active policy invariants, x402 unit economics, and SHA-256 decision stream." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">PB</span>
+        <span>AI Principal Browser</span>
+        <span class="badge">Glass Console &middot; Read-Only</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span class="badge" id="chain-badge">Chain 4663</span>
+        <span class="badge badge-gold" id="session-badge">Checking session...</span>
+        <span class="badge" id="audit-badge">Chain Pending</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Live Solvency &amp; Firewall Telemetry</h1>
+      <p>
+        Headless execution runs inside the sandboxed principal browser on Robinhood Chain (4663) and Lighter RH (466324).
+        This read-only Glass Layer exposes chain-verified NAV, active policy bounds, x402 unit economics, and the hash-chained decision stream.
+      </p>
+    </section>
+
+    <div class="grid-2">
+      <section class="card" id="panel-nav">
+        <div class="card-head">
+          <h2 class="card-title">1. Real-Time Balance Sheet &amp; NAV</h2>
+          <span class="badge mono" id="updated-at">--</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <span class="kpi-label">Total NAV (USD)</span>
+            <span class="kpi-value" id="kpi-nav">$0.00</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Collateral Ratio</span>
+            <span class="kpi-value" id="kpi-cr">0%</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">Lighter Margin (USDG)</span>
+            <span class="kpi-value" id="kpi-lighter">$0.00</span>
+          </div>
+          <div class="kpi">
+            <span class="kpi-label">ETH Gas Runway</span>
+            <span class="kpi-value" id="kpi-eth">0 ETH</span>
+          </div>
+        </div>
+        <div class="scroll-x">
+          <table class="kv-table" id="positions-table">
+            <thead>
+              <tr>
+                <th>Symbol</th>
+                <th>Balance</th>
+                <th>Underlying</th>
+                <th>ERC-8056 Mult</th>
+                <th>Oracle</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" id="panel-invariants">
+        <div class="card-head">
+          <h2 class="card-title">2. Active Policy Invariants</h2>
+          <span class="badge badge-gold">Fail-Closed</span>
+        </div>
+        <div class="scroll-x">
+          <table class="kv-table" id="invariants-table">
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <section class="card card-full" id="panel-economics">
+      <div class="card-head">
+        <h2 class="card-title">3. Unit Economics of Intelligence (x402)</h2>
+        <span class="badge mono" id="econ-epoch">Epoch Budget</span>
+      </div>
+      <div class="kpi-grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+        <div class="kpi">
+          <span class="kpi-label">Operating Burn</span>
+          <span class="kpi-value" id="kpi-burn">$0.00</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Realized Alpha</span>
+          <span class="kpi-value" id="kpi-alpha">$0.00</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Net After Burn</span>
+          <span class="kpi-value" id="kpi-net">$0.00</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Epoch Budget</span>
+          <span class="kpi-value" id="kpi-budget">$0.00</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card card-full" id="panel-stream">
+      <div class="card-head">
+        <h2 class="card-title">4. Verifiable Decision Stream</h2>
+        <span class="badge mono" id="stream-count">0 records</span>
+      </div>
+      <div class="scroll-x">
+        <table class="kv-table" id="stream-table">
+          <thead>
+            <tr>
+              <th>Seq</th>
+              <th>Rail</th>
+              <th>Status</th>
+              <th>Reasons</th>
+              <th>State Hash</th>
+              <th>Record Hash</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    AI Principal Capital Browser &middot; Robinhood Chain (4663) &amp; Lighter RH (466324) &middot; Telemetry sourced from <code>/api/telemetry</code>.
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
