@@ -1,0 +1,222 @@
+{
+  "network": "Robinhood Chain Mainnet",
+  "chainId": 4663,
+  "caip2": "eip155:4663",
+  "rpcUrl": "https://rpc.mainnet.chain.robinhood.com",
+  "deployedAtUtc": "2026-12-23T05:08:52.390Z",
+  "deployer": "0xc69F9A91150A69fB8bac28A44898f0AA43529Da5",
+  "approvedMrtdV2": "0xb9770b748f44a9c8c8132043d46fefd0d1c7baa5b0485b010ac99518cdbc23ee",
+  "totalGasUsed": "8694410",
+  "ethSpent": "0.000174426608184",
+  "deployerRemainingEth": "0.001935754356744",
+  "status": "LIVE_ON_ROBINHOOD_4663",
+  "pendingMainnetAnchors": [
+    "PrincipalRiskKernel (awaiting verified Chainlink Sequencer Uptime Feed address on 4663)",
+    "PrincipalBrowserPolicyModule (awaiting verified Chainlink Sequencer Uptime Feed address on 4663)",
+    "MorphoYieldDriver (awaiting verified Morpho USDG ERC-4626 vault address on 4663)"
+  ],
+  "externalAnchors": {
+    "entryPointV08": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
+    "safe4337ModuleV03": "0x75cf11467937ce3F2f357CE24ffc3DBF8fD5c226",
+    "lighterDomain": "0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d",
+    "chainlinkDataStreamsVerifier": "0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7",
+    "arbSys": "0x0000000000000000000000000000000000000064",
+    "arbGasInfo": "0x000000000000000000000000000000000000006C"
+  },
+  "contracts": {
+    "NotarizedRegistry": {
+      "name": "NotarizedRegistry",
+      "phase": "1/5",
+      "address": "0x8cCA23d19d478450B09F813DC70428b696675EE6",
+      "txHash": "0x1946b27c629bbe700e45da7b98580ac01c8c7d89ac186324b45dcf87395d57ff",
+      "blockNumber": 144649978,
+      "gasUsed": "713678",
+      "deployedBytes": 2913
+    },
+    "ERC8004IdentityRegistry": {
+      "name": "ERC8004IdentityRegistry",
+      "phase": "3/5",
+      "address": "0x7185D76B06382eC0E98Ec598e5cCD953c3711df4",
+      "txHash": "0xf2fab85e9e5577895987a9f3a7418f2c039fa2b60a382d342d31a7de731b89e2",
+      "blockNumber": 144650017,
+      "gasUsed": "659568",
+      "deployedBytes": 2572
+    },
+    "ERC8004ReputationRegistry": {
+      "name": "ERC8004ReputationRegistry",
+      "phase": "3",
+      "address": "0xd3A5F788Dba3EE6A43e52D4bC5387FB27C39aCBc",
+      "txHash": "0x7a43fc76c2a8bb3c6b87c66a00d3b24669e732c66df4ca7f9939e5c7a72ace45",
+      "blockNumber": 144650053,
+      "gasUsed": "308193",
+      "deployedBytes": 1163
+    },
+    "ERC8004ValidationRegistry": {
+      "name": "ERC8004ValidationRegistry",
+      "phase": "5",
+      "address": "0x2AA582eF8220854161c705a24D40f6E68a955648",
+      "txHash": "0x0c5942b69662bbeae61650022a0d564d29046b241625a68525b332e67e504fa1",
+      "blockNumber": 144650089,
+      "gasUsed": "440971",
+      "deployedBytes": 1565
+    },
+    "TEEAttestationValidator": {
+      "name": "TEEAttestationValidator",
+      "phase": "3/5",
+      "address": "0xA3452CbEF6097D24045cC4ccBd0027FE6b634423",
+      "txHash": "0x90739c52f921e1e3c83bf1967d8522c0cf73271b19751d05dce4f7b11fa3266d",
+      "blockNumber": 144650125,
+      "gasUsed": "549002",
+      "deployedBytes": 2053
+    },
+    "PrincipalAccountFactory": {
+      "name": "PrincipalAccountFactory",
+      "phase": "5",
+      "address": "0x4350B2c8bd36922241b3D5BB05cD6c232d9180dD",
+      "txHash": "0xeed81b6407ea111ff848d46f22548be1e886fe8ecd8637b8b609b27202d0e5b9",
+      "blockNumber": 144650157,
+      "gasUsed": "377831",
+      "deployedBytes": 1484
+    },
+    "PrincipalEvolutionGovernor": {
+      "name": "PrincipalEvolutionGovernor",
+      "phase": "5",
+      "address": "0xCfAd7e87bc53DEf198E0336A2Be35F47B92E81eC",
+      "txHash": "0x641240f7a5b1d478d01c26ad26d924d7ee75050d5d52079feb4545d4263e37a9",
+      "blockNumber": 144650194,
+      "gasUsed": "1412457",
+      "deployedBytes": 6026
+    },
+    "DriverPackageStore": {
+      "name": "DriverPackageStore",
+      "phase": "5",
+      "address": "0x226FA33Eb5C4b4c73FB41c00Dd672Aa3d477dcdA",
+      "txHash": "0x4b978cedc75bd3840e689fed9fb8651a4b4ccdf2a620257356007395977c531a",
+      "blockNumber": 144650231,
+      "gasUsed": "1006915",
+      "deployedBytes": 3944
+    },
+    "PrincipalCreditBus": {
+      "name": "PrincipalCreditBus",
+      "phase": "5",
+      "address": "0x67228B52992bE545B21a4d0eEC20c6bBD5C57316",
+      "txHash": "0xf074b0233a79c9b376069e679e15bff60bf76bcc43426ef5b0e9b475a89e784e",
+      "blockNumber": 144650271,
+      "gasUsed": "1141204",
+      "deployedBytes": 4890
+    },
+    "UniswapStockSwapDriver": {
+      "name": "UniswapStockSwapDriver",
+      "phase": "3",
+      "address": "0x67519C4387A45C230aD4cB7ADF50764596E6a2Ae",
+      "txHash": "0x9a36b9605ec358e46d1cf8d467d41218431c12fd23885bb6ca8939156971a0c4",
+      "blockNumber": 144650305,
+      "gasUsed": "661018",
+      "deployedBytes": 2670
+    },
+    "LighterHedgeDriver": {
+      "name": "LighterHedgeDriver",
+      "phase": "3",
+      "address": "0x1d77F75F935DAf54af6ca7D618cC79F42b547699",
+      "txHash": "0x1c1eb860a006e1c323fe78360aa0913d481314c6840a7ba60a32e649bec76eba",
+      "blockNumber": 144650345,
+      "gasUsed": "516950",
+      "deployedBytes": 2006
+    },
+    "SubAgentEscrowDriver": {
+      "name": "SubAgentEscrowDriver",
+      "phase": "3",
+      "address": "0xAcdf042bcDadAef342c2Ef0f7F7088c0A59D622E",
+      "txHash": "0x81111dfb7bc07ffe85117234133fc049ce1c40d3eb32e5a69f08fadfe569ddf3",
+      "blockNumber": 144650386,
+      "gasUsed": "587634",
+      "deployedBytes": 2344
+    }
+  },
+  "genesisWiring": [
+    {
+      "contract": "ERC8004IdentityRegistry",
+      "method": "setAccountFactory",
+      "args": [
+        "0x4350B2c8bd36922241b3D5BB05cD6c232d9180dD"
+      ],
+      "txHash": "0xda7186b0553e09ed3df1a6734ee038d7d13358bb58410129bf8456f6c5618b1b",
+      "blockNumber": 144650428,
+      "gasUsed": "47522"
+    },
+    {
+      "contract": "TEEAttestationValidator",
+      "method": "setApprovedMrtd",
+      "args": [
+        "0xb9770b748f44a9c8c8132043d46fefd0d1c7baa5b0485b010ac99518cdbc23ee",
+        "true"
+      ],
+      "txHash": "0x808f0d64eee638c1abb025102ea94014fb380ee43e57905b7fad0463a1f963fc",
+      "blockNumber": 144650463,
+      "gasUsed": "47984"
+    },
+    {
+      "contract": "NotarizedRegistry",
+      "method": "setDriverApproved",
+      "args": [
+        "0x67519C4387A45C230aD4cB7ADF50764596E6a2Ae",
+        "true"
+      ],
+      "txHash": "0xed0c17b3f0a6f3525a17bc26ea5f987146c011fccd4a52b0d5e1c300d5241eae",
+      "blockNumber": 144650495,
+      "gasUsed": "48232"
+    },
+    {
+      "contract": "NotarizedRegistry",
+      "method": "setDriverApproved",
+      "args": [
+        "0x1d77F75F935DAf54af6ca7D618cC79F42b547699",
+        "true"
+      ],
+      "txHash": "0x1fd12d39ffd88bd1d26fb08192abaaeb92d5472e0d333fce3396d8804f0be8b9",
+      "blockNumber": 144650532,
+      "gasUsed": "48233"
+    },
+    {
+      "contract": "NotarizedRegistry",
+      "method": "setDriverApproved",
+      "args": [
+        "0xAcdf042bcDadAef342c2Ef0f7F7088c0A59D622E",
+        "true"
+      ],
+      "txHash": "0x7ed2e6f91f9764d4cb06122b80952f9b4abf5edf39f170d7b3a9f7815ebacf39",
+      "blockNumber": 144650571,
+      "gasUsed": "48232"
+    },
+    {
+      "contract": "NotarizedRegistry",
+      "method": "transferGovernance",
+      "args": [
+        "0xCfAd7e87bc53DEf198E0336A2Be35F47B92E81eC"
+      ],
+      "txHash": "0x0f71b2c6580905c5c36e1402e5e5da5235a6c8cdfde2a5230489057f58449e12",
+      "blockNumber": 144650609,
+      "gasUsed": "47962"
+    },
+    {
+      "contract": "TEEAttestationValidator",
+      "method": "transferGovernance",
+      "args": [
+        "0xCfAd7e87bc53DEf198E0336A2Be35F47B92E81eC"
+      ],
+      "txHash": "0xa79ae94674efd093144dc84dd9f67c21f8bfabc053b59c7c1433b67b5ad5516a",
+      "blockNumber": 144650655,
+      "gasUsed": "30824"
+    }
+  ],
+  "verification": {
+    "gatekeeperPendingMatchesGov": true,
+    "teePendingMatchesGov": true,
+    "identityFactoryMatches": true,
+    "uniDriverApproved": true,
+    "lighterDriverApproved": true,
+    "escrowDriverApproved": true,
+    "mrtdV2Approved": true,
+    "sovereigntyGraduated": false
+  }
+}
