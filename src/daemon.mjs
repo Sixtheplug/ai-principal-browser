@@ -1,3 +1,5 @@
+import { fork } from "node:child_process";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig } from "./compile.mjs";
 import { DualZonePerceptionEngine } from "./browser/perception.mjs";
@@ -8,15 +10,55 @@ import { CryptographicDevTools } from "./browser/devtools-audit.mjs";
 import { UnifiedExecutionRouter } from "./execution/unified-router.mjs";
 import { readLiveRobinhoodState } from "./browser/live-chain-reader.mjs";
 import { createGlassServer } from "./glass/server.mjs";
+import { PrincipalLedger, SequencerInclusionWatchdog } from "./state/ledger.mjs";
+import { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663, CANONICAL_USDG_4663 } from "./rails/x402-merchant.mjs";
+import { ExtensionRegistry } from "./rails/extension-sdk.mjs";
+import { AutonomousCanaryController } from "./evolution/extension-loop.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
+const SECRET_ENV_PATTERN = /(KEY|SECRET|TOKEN|SIGNER|SCHNORR|MNEMONIC|SEED|PASSWORD|CREDENTIAL|AUTH)/i;
+const DEFAULT_MERCHANT_PRINCIPAL = "0xdaE8D306bcc2586a8735ab5577E972Dc4AfcbAa7";
+
+export function buildStrippedWorkerEnv(sourceEnv = process.env) {
+  const clean = {};
+  for (const [k, v] of Object.entries(sourceEnv)) {
+    if (!SECRET_ENV_PATTERN.test(k) && v !== undefined) {
+      clean[k] = v;
+    }
+  }
+  return clean;
+}
 
 export function createBrowserDaemon({
   rpcUrl,
   sovereignAccountAddress = process.env.SOVEREIGN_ACCOUNT_ADDRESS || null,
+  merchantPrincipalAddress = null,
+  merchantBaseOrigin = null,
+  ledgerDbPath = process.env.PRINCIPAL_LEDGER_DB || ":memory:",
+  watchdogStallTimeoutMs = Number(process.env.WATCHDOG_STALL_TIMEOUT_MS || 15_000),
+  watchdogIntervalMs = 0,
+  canaryConfig = {},
   fetchFn = fetch,
 } = {}) {
   const cfg = loadConfig();
   const perception = new DualZonePerceptionEngine();
   const devtools = new CryptographicDevTools();
+  const ledger = new PrincipalLedger({ dbPath: ledgerDbPath, chainId: cfg.mainnet.chainId });
+  const watchdog = new SequencerInclusionWatchdog({
+    ledger,
+    stallTimeoutMs: watchdogStallTimeoutMs,
+  });
+  const merchant = new PrincipalMerchantRail({
+    principalAddress: merchantPrincipalAddress || sovereignAccountAddress || DEFAULT_MERCHANT_PRINCIPAL,
+    osTreasuryAddress: CANONICAL_OS_TREASURY_4663,
+    assetAddress: CANONICAL_USDG_4663,
+    chainId: cfg.mainnet.chainId,
+    baseResourceOrigin: merchantBaseOrigin,
+  });
+  const extensions = new ExtensionRegistry();
+  const canary = new AutonomousCanaryController(canaryConfig);
+
   const x402 = new X402Interceptor({
     maxPerCallUsd: Number(process.env.X402_MAX_PER_CALL_USD || 0.5),
     epochBudgetUsd: Number(process.env.X402_EPOCH_BUDGET_USD || 25.0),
@@ -48,6 +90,151 @@ export function createBrowserDaemon({
   });
 
   let lastLiveChain = null;
+  let trybotWorker = null;
+  let ipcSeq = 0;
+  const pendingIpc = new Map();
+  let watchdogTimer = null;
+
+  function ensureTrybotWorker() {
+    if (trybotWorker && !trybotWorker.killed) return trybotWorker;
+    const worker = fork(TRYBOT_WORKER_PATH, [], {
+      env: buildStrippedWorkerEnv(process.env),
+      stdio: ["ignore", "ignore", "inherit", "ipc"],
+    });
+    worker.on("message", (msg) => {
+      if (!msg || msg.id === undefined) return;
+      const waiter = pendingIpc.get(msg.id);
+      if (waiter) {
+        pendingIpc.delete(msg.id);
+        waiter.resolve(msg);
+      }
+    });
+    worker.on("exit", () => {
+      for (const [, waiter] of pendingIpc) {
+        waiter.reject(new Error("TRYBOT_WORKER_EXITED"));
+      }
+      pendingIpc.clear();
+      if (trybotWorker === worker) trybotWorker = null;
+    });
+    trybotWorker = worker;
+    return worker;
+  }
+
+  function callTrybotWorker(payload, timeoutMs = 3_000) {
+    const worker = ensureTrybotWorker();
+    const id = ++ipcSeq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pendingIpc.delete(id);
+        reject(new Error("TRYBOT_WORKER_TIMEOUT"));
+      }, timeoutMs);
+      pendingIpc.set(id, {
+        resolve: (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
+      worker.send({ ...payload, id });
+    });
+  }
+
+  function startWatchdog(intervalMs = 5_000) {
+    if (watchdogTimer) return watchdogTimer;
+    watchdogTimer = setInterval(() => {
+      const stalled = watchdog.scan();
+      for (const item of stalled) {
+        devtools.record({
+          inputStateHash: "0x0",
+          modelAttestation: { mode: "watchdog", reason: item.record.reason },
+          rail: "spot_4663",
+          status: "REJECTED",
+          preflightSimDiff: {
+            stalledNonce: item.record.nonce,
+            replacementMaxFeePerGas: item.replacement.maxFeePerGas,
+          },
+          reasons: ["WATCHDOG_SELF_CANCEL_QUEUED"],
+          settledTxHash: item.record.tx_hash,
+        });
+      }
+    }, intervalMs);
+    watchdogTimer.unref?.();
+    return watchdogTimer;
+  }
+
+  function stopWatchdog() {
+    if (watchdogTimer) {
+      clearInterval(watchdogTimer);
+      watchdogTimer = null;
+    }
+  }
+
+  if (watchdogIntervalMs > 0) {
+    startWatchdog(watchdogIntervalMs);
+  }
+
+  /**
+   * Reserves a monotonic nonce in SQLite WAL before any outbound L2 dispatch
+   * and transitions the journal entry to BROADCAST once submitted.
+   */
+  async function dispatchSpotTx({
+    idempotencyKey,
+    account,
+    target,
+    maxFeeWei = "30000000",
+    arbBlockSubmitted = null,
+    nowMs = Date.now(),
+    submitFn,
+  }) {
+    const reservation = ledger.reserveNonce({ idempotencyKey, account, target, maxFeeWei, nowMs });
+    if (reservation.reused) {
+      return { reused: true, record: reservation.record };
+    }
+    if (typeof submitFn !== "function") {
+      throw new Error("READ_ONLY_DAEMON: broadcast disabled");
+    }
+    const txHash = await submitFn(reservation.record);
+    const updated = ledger.markBroadcast(idempotencyKey, { txHash, arbBlockSubmitted, nowMs });
+    devtools.record({
+      inputStateHash: "0x0",
+      modelAttestation: { mode: "ledger_dispatch", idempotencyKey },
+      rail: "spot_4663",
+      status: "SIMULATED",
+      preflightSimDiff: { nonce: updated.nonce, target: updated.target, maxFeeWei: updated.max_fee_wei },
+      reasons: ["NONCE_RESERVED_AND_BROADCAST"],
+      settledTxHash: txHash,
+    });
+    return { reused: false, record: updated };
+  }
+
+  function registerExtension(manifest, handler) {
+    return extensions.register(manifest, handler);
+  }
+
+  async function submitExtensionCandidate({ id, version, capabilities, source, fixtures = [] }) {
+    extensions.validateManifest({ id, version, capabilities });
+    const resp = await callTrybotWorker({ type: "replay", source, fixtures });
+    if (!resp.ok || !resp.result?.ok) {
+      return { ok: false, stage: resp.result?.stage || "WORKER_ERROR", violations: resp.result?.violations || [resp.error || "UNKNOWN"] };
+    }
+    const state = canary.registerCandidate(id, resp.result.codeHash);
+    return { ok: true, stage: "PASSED", codeHash: resp.result.codeHash, canaryState: state };
+  }
+
+  async function auditTrybotEnv() {
+    return callTrybotWorker({ type: "env_audit" });
+  }
+
+  function createMerchantChallenge(params) {
+    return merchant.createPaymentRequired(params);
+  }
+
+  function settleMerchantPayment(params) {
+    return merchant.verifyAndRecordSettlement(params);
+  }
 
   async function runPerceptionCycle() {
     const live = await readLiveRobinhoodState({ rpcUrl, sovereignAccountAddress, fetchFn });
@@ -139,39 +326,91 @@ export function createBrowserDaemon({
         lighterApiKeyRange: "4..156, 158..254",
         contractCapBytes: cfg.limits.maxContractBytecodeBytes,
       },
+      runtime: {
+        pendingLedgerTxs: ledger.listPending().length,
+        registeredExtensions: extensions.list().length,
+        merchantGrossUsdg6: merchant.totalGrossUnits.toString(),
+        merchantTreasuryFeeUsdg6: merchant.totalTreasuryFeeUnits.toString(),
+        trybotIsolated: true,
+      },
       unitEconomics: x402.getUnitEconomics(),
       auditChain: devtools.verifyChain(),
       decisionStream: devtools.recent(25),
     };
   }
 
-  return { runPerceptionCycle, getTelemetry, perception, devtools, x402, router };
+  function shutdown() {
+    stopWatchdog();
+    if (trybotWorker && !trybotWorker.killed) {
+      trybotWorker.kill("SIGTERM");
+      trybotWorker = null;
+    }
+    try {
+      ledger.close();
+    } catch {
+      // already closed
+    }
+  }
+
+  return {
+    runPerceptionCycle,
+    getTelemetry,
+    dispatchSpotTx,
+    startWatchdog,
+    stopWatchdog,
+    registerExtension,
+    submitExtensionCandidate,
+    auditTrybotEnv,
+    createMerchantChallenge,
+    settleMerchantPayment,
+    shutdown,
+    perception,
+    devtools,
+    x402,
+    router,
+    ledger,
+    watchdog,
+    merchant,
+    extensions,
+    canary,
+  };
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const once = process.argv.includes("--once");
-  const daemon = createBrowserDaemon();
+  const daemon = createBrowserDaemon({ watchdogIntervalMs: once ? 0 : 5_000 });
+
+  const onSignal = () => {
+    daemon.shutdown();
+    process.exit(0);
+  };
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
 
   if (once) {
-    const { live, snapshot, record } = await daemon.runPerceptionCycle();
-    console.log(
-      JSON.stringify(
-        {
-          mode: "read_only_probe",
-          chainId: live.chainId,
-          arbBlockNumber: live.arbBlockNumber,
-          primaryLiquidityOpen: live.primaryLiquidityOpen,
-          gasPricesWei: live.gasPricesWei,
-          verifiedAnchors: live.verifiedAnchors,
-          inputStateHash: snapshot.inputStateHash,
-          auditChain: daemon.devtools.verifyChain(),
-          latestRecordHash: record.recordHash,
-        },
-        null,
-        2
-      )
-    );
+    try {
+      const { live, snapshot, record } = await daemon.runPerceptionCycle();
+      console.log(
+        JSON.stringify(
+          {
+            mode: "read_only_probe",
+            chainId: live.chainId,
+            arbBlockNumber: live.arbBlockNumber,
+            primaryLiquidityOpen: live.primaryLiquidityOpen,
+            gasPricesWei: live.gasPricesWei,
+            verifiedAnchors: live.verifiedAnchors,
+            inputStateHash: snapshot.inputStateHash,
+            auditChain: daemon.devtools.verifyChain(),
+            latestRecordHash: record.recordHash,
+          },
+          null,
+          2
+        )
+      );
+    } finally {
+      daemon.shutdown();
+    }
   } else {
     const host = process.env.GLASS_HOST || "127.0.0.1";
     const port = Number(process.env.GLASS_PORT || 4663);
