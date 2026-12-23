@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import http from "node:http";
+import {
+  initLighterWasm,
+  deriveLighterKeypair,
+  createLighterAuthToken,
+  signLighterCreateOrder,
+} from "../src/signer/lighter-wasm.mjs";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "../src/state/ledger.mjs";
 import { createComputeGatewayServer } from "../src/rails/x402-compute-gateway.mjs";
 import { callX402Compute, encodeX402Header } from "../src/rails/x402-compute-client.mjs";
@@ -805,6 +812,55 @@ test("x402 v2 compute gateway: refuses verify-only mode on non-loopback host unl
     /UNSAFE_PUBLIC_VERIFY_ONLY/
   );
 });
+
+test("lighter-go ECgFp5 WASM: 40-byte pubkey, 80-byte auth/order signatures on 466324, and fail-closed checksum", async () => {
+  // 1. Fail-closed on missing path
+  await assert.rejects(
+    () => initLighterWasm({ wasmPath: "/tmp/does-not-exist-lighter.wasm" }),
+    /LIGHTER_WASM_UNAVAILABLE/
+  );
+
+  // 2. Fail-closed on corrupted/mismatched SHA-256 checksum
+  await assert.rejects(
+    () => initLighterWasm({ expectedWasmSha256: "0".repeat(64) }),
+    /LIGHTER_WASM_UNAVAILABLE/
+  );
+
+  // 3. Real ECgFp5 keypair derivation (40-byte pubkey, distinct from SHA-256 placeholder)
+  const seedHex = "07".repeat(32);
+  const kp = await deriveLighterKeypair({ seedHex, chainId: 466324, accountIndex: 7, apiKeyIndex: 4 });
+  assert.equal(kp.publicKeyBytes, 40);
+  assert.equal(kp.publicKeyHex.length, 82);
+  const fakeHash = crypto.createHash("sha256").update(`LIGHTER_RH_466324_ECGFP5_PUBKEY:${kp.privateKeyHex.slice(2)}`).digest();
+  const fakePub = `0x${fakeHash.toString("hex")}${fakeHash.subarray(0, 8).toString("hex")}`;
+  assert.notEqual(kp.publicKeyHex, fakePub);
+
+  // 4. Invalid canonical scalar rejected cleanly
+  await assert.rejects(
+    () => deriveLighterKeypair({ privateKeyHex: "00".repeat(40), chainId: 466324, accountIndex: 8, apiKeyIndex: 4 }),
+    /LIGHTER_KEY_DERIVATION_FAILED/
+  );
+
+  // 5. Real 80-byte CreateAuthToken
+  const auth = await createLighterAuthToken({ accountIndex: 7, apiKeyIndex: 4 });
+  assert.equal(auth.signatureBytes, 80);
+  assert.match(auth.token, /^\d+:7:4:[0-9a-f]{160}$/);
+
+  // 6. Real 80-byte SignCreateOrder bound to chainId 466324
+  const ord = await signLighterCreateOrder({
+    accountIndex: 7,
+    marketIndex: 0,
+    clientOrderIndex: 99,
+    baseAmount: "1000",
+    price: "100000",
+    nonce: 1,
+  });
+  assert.equal(ord.txType, 14);
+  assert.equal(ord.signatureBytes, 80);
+  assert.ok(ord.txHash && ord.txHash.length > 0);
+  console.log("WASM_PROOF:", JSON.stringify({ pubBytes: kp.publicKeyBytes, pubPrefix: kp.publicKeyHex.slice(0, 18) + "...", authFormat: auth.token.split(":").slice(0, 3).join(":") + ":<80B-hex>", orderSigBytes: ord.signatureBytes }));
+});
+
 
 
 

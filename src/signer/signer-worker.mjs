@@ -1,10 +1,17 @@
 import crypto from "node:crypto";
 import { Wallet, JsonRpcProvider } from "ethers";
+import {
+  deriveLighterKeypair,
+  createLighterAuthToken,
+  signLighterCreateOrder,
+  signLighterCancelOrder,
+} from "./lighter-wasm.mjs";
 
 const DEFAULT_RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
 const DEFAULT_CHAIN_ID = 4663;
 
 let cachedWallet = null;
+let cachedLighterKey = null;
 
 function derivePrivateKeyFromSeedHex(seedHex) {
   const clean = seedHex.startsWith("0x") ? seedHex.slice(2) : seedHex;
@@ -52,6 +59,42 @@ async function loadWallet() {
   throw new Error(
     "SIGNER_UNAVAILABLE: set AGENT_SIGNER_PRIVATE_KEY, PRINCIPAL_SEED_HEX, or SOFTWARE_KEYSTORE_PATH inside signer-worker"
   );
+}
+
+async function ensureLighterClient({
+  chainId = 466324,
+  accountIndex = 1,
+  apiKeyIndex = 4,
+  nonce = 0,
+} = {}) {
+  const key = `${chainId}:${accountIndex}:${apiKeyIndex}`;
+  if (cachedLighterKey === key) return;
+
+  if (process.env.LIGHTER_PRIVATE_KEY_HEX) {
+    await deriveLighterKeypair({
+      privateKeyHex: process.env.LIGHTER_PRIVATE_KEY_HEX.trim(),
+      chainId,
+      accountIndex,
+      apiKeyIndex,
+      nonce,
+    });
+    cachedLighterKey = key;
+    return;
+  }
+
+  const wallet = await loadWallet();
+  const seedHex = crypto
+    .createHash("sha256")
+    .update(`lighter-rh-466324:${wallet.privateKey}`)
+    .digest("hex");
+  await deriveLighterKeypair({
+    seedHex,
+    chainId,
+    accountIndex,
+    apiKeyIndex,
+    nonce,
+  });
+  cachedLighterKey = key;
 }
 
 async function broadcastRawTx(rpcUrl, signedTx) {
@@ -145,6 +188,54 @@ process.on("message", async (msg) => {
       return;
     }
 
+    if (type === "lighter_derive_keypair") {
+      const kp = await deriveLighterKeypair({
+        seedHex: msg.seedHex || null,
+        privateKeyHex: msg.privateKeyHex || null,
+        chainId: Number(msg.chainId ?? 466324),
+        accountIndex: Number(msg.accountIndex ?? 1),
+        apiKeyIndex: Number(msg.apiKeyIndex ?? 4),
+        nonce: Number(msg.nonce ?? 0),
+      });
+      // Never return private key over IPC.
+      process.send?.({
+        id,
+        ok: true,
+        chainId: kp.chainId,
+        accountIndex: kp.accountIndex,
+        apiKeyIndex: kp.apiKeyIndex,
+        publicKeyHex: kp.publicKeyHex,
+        publicKeyBytes: kp.publicKeyBytes,
+        changePubKeyBody: kp.changePubKeyBody,
+      });
+      return;
+    }
+
+    if (type === "lighter_create_auth_token") {
+      const accountIndex = Number(msg.accountIndex ?? 1);
+      const apiKeyIndex = Number(msg.apiKeyIndex ?? 4);
+      const chainId = Number(msg.chainId ?? 466324);
+      await ensureLighterClient({ chainId, accountIndex, apiKeyIndex });
+      const auth = await createLighterAuthToken({ accountIndex, apiKeyIndex });
+      process.send?.({ id, ok: true, chainId, ...auth });
+      return;
+    }
+
+    if (type === "lighter_sign_cancel_order") {
+      const accountIndex = Number(msg.accountIndex ?? 1);
+      const apiKeyIndex = Number(msg.apiKeyIndex ?? 4);
+      const chainId = Number(msg.chainId ?? 466324);
+      await ensureLighterClient({ chainId, accountIndex, apiKeyIndex });
+      const signed = await signLighterCancelOrder({
+        accountIndex,
+        marketIndex: Number(msg.marketIndex ?? 0),
+        orderIndex: String(msg.orderIndex ?? "1"),
+        nonce: Number(msg.nonce ?? 1),
+      });
+      process.send?.({ id, ok: true, chainId, ...signed });
+      return;
+    }
+
     if (type === "submit_lighter_order") {
       const wallet = await loadWallet();
       const lighterApiUrl = msg.lighterApiUrl || process.env.LIGHTER_API_URL || "https://api.rh.lighter.xyz";
@@ -155,36 +246,52 @@ process.on("message", async (msg) => {
         process.send?.({ id, ok: false, error: `LIGHTER_QUOTA_EXCEEDED:${quotaWeight}>600` });
         return;
       }
-      const canonicalPayload = JSON.stringify({
-        signingChainId,
-        apiKeyIndex: order.apiKeyIndex,
-        marketIndex: order.marketIndex,
-        side: order.side,
-        size: order.size,
-        price: order.price,
-        clientOrderIndex: order.clientOrderIndex,
+
+      const accountIndex = Number(order.accountIndex ?? 1);
+      const apiKeyIndex = Number(order.apiKeyIndex ?? 4);
+      await ensureLighterClient({ chainId: signingChainId, accountIndex, apiKeyIndex });
+
+      const signed = await signLighterCreateOrder({
+        accountIndex,
+        marketIndex: Number(order.marketIndex ?? 0),
+        clientOrderIndex: Number(order.clientOrderIndex ?? 1),
+        baseAmount: String(order.baseAmount ?? order.size ?? "1000"),
+        price: String(order.price ?? "100000"),
+        isAsk: order.isAsk !== undefined ? Number(order.isAsk) : String(order.side || "").toLowerCase() === "sell" ? 1 : 0,
+        orderType: Number(order.orderType ?? 0),
+        timeInForce: Number(order.timeInForce ?? 1),
+        reduceOnly: Number(order.reduceOnly ?? 0),
+        triggerPrice: String(order.triggerPrice ?? "0"),
+        orderExpiry: Number(order.orderExpiry ?? -1),
+        nonce: Number(order.nonce ?? 1),
       });
-      const signature = msg.signature || (await wallet.signMessage(canonicalPayload));
+
       if (msg.broadcast === false) {
         process.send?.({
           id,
           ok: true,
           from: wallet.address,
           signingChainId,
-          signature,
+          signer: "lighter-go-ecgfp5-wasm",
+          txType: signed.txType,
+          txHash: signed.txHash,
+          txInfo: signed.txInfo,
+          signature: signed.signatureHex,
+          signatureBase64: signed.signatureBase64,
+          signatureBytes: signed.signatureBytes,
           orderId: `offline-${order.clientOrderIndex || Date.now()}`,
           submitted: false,
           lighterApiUrl,
         });
         return;
       }
+
       const res = await fetch(`${lighterApiUrl.replace(/\/+$/, "")}/api/v1/sendTx`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          tx_info: canonicalPayload,
-          signature,
-          chain_id: signingChainId,
+          tx_type: signed.txType,
+          tx_info: signed.txInfo,
         }),
       });
       if (!res.ok) {
@@ -197,8 +304,12 @@ process.on("message", async (msg) => {
         ok: true,
         from: wallet.address,
         signingChainId,
-        signature,
-        orderId: body?.tx_hash || body?.order_id || null,
+        signer: "lighter-go-ecgfp5-wasm",
+        txType: signed.txType,
+        txHash: signed.txHash,
+        signature: signed.signatureHex,
+        signatureBytes: signed.signatureBytes,
+        orderId: body?.tx_hash || signed.txHash || null,
         submitted: true,
         response: body,
       });
