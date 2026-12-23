@@ -479,3 +479,104 @@ test("daemon integration: local /api/telemetry advances arbBlockNumber and retur
   }
 });
 
+test("daemon integration: submitLighterOrder blocks in read-only, enforces 600 quota, and routes via signer-worker in live mode", async () => {
+  const ro = createBrowserDaemon({ executionMode: "read-only", sovereignAccountAddress: ACCT });
+  try {
+    await assert.rejects(
+      () => ro.submitLighterOrder({ intent: { apiKeyIndex: 4, marketIndex: 0, side: "buy", size: "1" } }),
+      /READ_ONLY_DAEMON: Lighter execution disabled/
+    );
+  } finally {
+    ro.shutdown();
+  }
+
+  const testKey = "0x" + "33".repeat(32);
+  const live = createBrowserDaemon({
+    executionMode: "live",
+    sovereignAccountAddress: ACCT,
+    signerWorkerEnv: { AGENT_SIGNER_PRIVATE_KEY: testKey },
+  });
+  try {
+    await assert.rejects(
+      () =>
+        live.submitLighterOrder({
+          intent: { apiKeyIndex: 4, marketIndex: 0, quotaWeight: 601 },
+          broadcast: false,
+        }),
+      /LIGHTER_QUOTA_EXCEEDED/
+    );
+
+    const res = await live.submitLighterOrder({
+      intent: { apiKeyIndex: 4, marketIndex: 0, side: "buy", size: "1", price: "100", clientOrderIndex: 42, quotaWeight: 10 },
+      broadcast: false,
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.signingChainId, 466324);
+    assert.equal(res.orderId, "offline-42");
+    assert.ok(typeof res.signature === "string" && res.signature.startsWith("0x"));
+  } finally {
+    live.shutdown();
+  }
+});
+
+test("daemon integration: local /api/telemetry includes non-zero POS balance in assetBalances and navUsd", async () => {
+  const POS = "0x6bd0182224b8bff65e3701f5d130cce7f0f94e13";
+  const CURVE = "0x27df4c71ca997fafe6b0b1b45646112ffbfd15c4";
+  const mockFetch = async (_url, opts) => {
+    const req = JSON.parse(opts.body);
+    let result = "0x0";
+    if (req.method === "eth_chainId") {
+      result = "0x1237";
+    } else if (req.method === "eth_call") {
+      const to = (req.params?.[0]?.to || "").toLowerCase();
+      const data = req.params?.[0]?.data || "";
+      if (data === "0xa3b1b31d") {
+        result = "0x" + (145_000_100n).toString(16).padStart(64, "0");
+      } else if (data === "0x41b247a8") {
+        result = "0x" + "0".repeat(64 * 5) + (26_000_000n).toString(16).padStart(64, "0");
+      } else if (to === POS && data.startsWith("0x70a08231")) {
+        // 1,000 POS (18 dec)
+        result = "0x" + (1000n * 10n ** 18n).toString(16).padStart(64, "0");
+      } else if (to === CURVE && data === "0xeb91d37e") {
+        // 0.001 ETH per POS
+        result = "0x" + (10n ** 15n).toString(16).padStart(64, "0");
+      } else if (data.startsWith("0x70a08231")) {
+        result = "0x" + "0".repeat(64);
+      } else if (data === "0xfeaf968c") {
+        // ETH/USD = 2000.00 (8 dec) => 1000 * 0.001 * 2000 = $2000.00
+        const ans = (2000n * 100_000_000n).toString(16).padStart(64, "0");
+        result = "0x" + "0".repeat(64) + ans + "0".repeat(64 * 3);
+      } else if (data === "0x313ce567") {
+        result = "0x" + (8n).toString(16).padStart(64, "0");
+      }
+    } else if (req.method === "eth_getCode") {
+      result = "0x6000";
+    } else if (req.method === "eth_getBalance") {
+      result = "0x0";
+    }
+    return {
+      ok: true,
+      async json() {
+        return { jsonrpc: "2.0", id: req.id, result };
+      },
+    };
+  };
+
+  const daemon = createBrowserDaemon({
+    rpcUrl: "https://mock.invalid",
+    sovereignAccountAddress: ACCT,
+    telemetryCacheTtlMs: 0,
+    fetchFn: mockFetch,
+  });
+  try {
+    const t = await daemon.getTelemetry();
+    assert.equal(t.balanceSheet.assetBalances.POS.balance, 1000);
+    assert.equal(t.balanceSheet.assetBalances.POS.valueUsd, 2000);
+    assert.equal(t.balanceSheet.posValueUsd, 2000);
+    assert.equal(t.balanceSheet.navUsd, 2000);
+  } finally {
+    daemon.shutdown();
+  }
+});
+
+

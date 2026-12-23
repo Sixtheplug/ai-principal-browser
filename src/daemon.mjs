@@ -147,6 +147,51 @@ export function createBrowserDaemon({
     },
   });
 
+  async function submitLighterOrder({
+    intent = {},
+    signature = null,
+    signingChainId = cfg.lighterRh.signingChainId,
+    lighterApiUrl = process.env.LIGHTER_API_URL || "https://api.rh.lighter.xyz",
+    broadcast = true,
+    preflightCheck = null,
+  } = {}) {
+    if (mode !== "live") {
+      throw new Error("READ_ONLY_DAEMON: Lighter execution disabled");
+    }
+    if (typeof preflightCheck === "function") {
+      await preflightCheck({ intent, signingChainId });
+    }
+    const quotaWeight = Number(intent.quotaWeight ?? 1);
+    if (quotaWeight > 600) {
+      throw new Error(`LIGHTER_QUOTA_EXCEEDED:${quotaWeight}>600`);
+    }
+    const resp = await callSignerWorker({
+      type: "submit_lighter_order",
+      lighterApiUrl,
+      signingChainId,
+      order: intent,
+      signature,
+      broadcast,
+    });
+    if (!resp.ok) {
+      throw new Error(resp.error || "SIGNER_WORKER_ERROR");
+    }
+    devtools.record({
+      inputStateHash: "0x0",
+      modelAttestation: { mode: "live_signer_worker", venue: "lighter_rh", signingChainId },
+      rail: "lighter_rh",
+      status: "EXECUTED",
+      preflightSimDiff: {
+        apiKeyIndex: intent.apiKeyIndex,
+        quotaWeight,
+        submitted: resp.submitted,
+      },
+      reasons: [resp.submitted ? "LIGHTER_ORDER_SUBMITTED" : "LIGHTER_ORDER_SIGNED_OFFLINE"],
+      settledTxHash: resp.orderId || null,
+    });
+    return resp;
+  }
+
   let resolver = new CounterpartyResolver();
   let firewall = new PreFlightFirewall({ counterpartyResolver: resolver });
   let router = new UnifiedExecutionRouter({
@@ -162,9 +207,7 @@ export function createBrowserDaemon({
       return resp.txHash;
     },
     waitSpotInclusion: async () => null,
-    submitLighterOrder: async () => {
-      throw new Error("READ_ONLY_DAEMON: Lighter execution disabled");
-    },
+    submitLighterOrder: async (params) => submitLighterOrder(params),
     signSpotFn: async (tx) => {
       if (mode !== "live") {
         throw new Error("READ_ONLY_DAEMON: signing disabled");
@@ -492,6 +535,7 @@ export function createBrowserDaemon({
     getTelemetry,
     getSignerStatus,
     dispatchSpotTx,
+    submitLighterOrder,
     startWatchdog,
     stopWatchdog,
     registerExtension,

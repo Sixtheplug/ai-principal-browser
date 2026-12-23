@@ -145,6 +145,66 @@ process.on("message", async (msg) => {
       return;
     }
 
+    if (type === "submit_lighter_order") {
+      const wallet = await loadWallet();
+      const lighterApiUrl = msg.lighterApiUrl || process.env.LIGHTER_API_URL || "https://api.rh.lighter.xyz";
+      const order = msg.order || {};
+      const signingChainId = Number(msg.signingChainId ?? 466324);
+      const quotaWeight = Number(order.quotaWeight ?? 1);
+      if (quotaWeight > 600) {
+        process.send?.({ id, ok: false, error: `LIGHTER_QUOTA_EXCEEDED:${quotaWeight}>600` });
+        return;
+      }
+      const canonicalPayload = JSON.stringify({
+        signingChainId,
+        apiKeyIndex: order.apiKeyIndex,
+        marketIndex: order.marketIndex,
+        side: order.side,
+        size: order.size,
+        price: order.price,
+        clientOrderIndex: order.clientOrderIndex,
+      });
+      const signature = msg.signature || (await wallet.signMessage(canonicalPayload));
+      if (msg.broadcast === false) {
+        process.send?.({
+          id,
+          ok: true,
+          from: wallet.address,
+          signingChainId,
+          signature,
+          orderId: `offline-${order.clientOrderIndex || Date.now()}`,
+          submitted: false,
+          lighterApiUrl,
+        });
+        return;
+      }
+      const res = await fetch(`${lighterApiUrl.replace(/\/+$/, "")}/api/v1/sendTx`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          tx_info: canonicalPayload,
+          signature,
+          chain_id: signingChainId,
+        }),
+      });
+      if (!res.ok) {
+        process.send?.({ id, ok: false, error: `LIGHTER_HTTP_${res.status}` });
+        return;
+      }
+      const body = await res.json();
+      process.send?.({
+        id,
+        ok: true,
+        from: wallet.address,
+        signingChainId,
+        signature,
+        orderId: body?.tx_hash || body?.order_id || null,
+        submitted: true,
+        response: body,
+      });
+      return;
+    }
+
     process.send?.({ id, ok: false, error: `UNKNOWN_SIGNER_OP:${type}` });
   } catch (err) {
     process.send?.({ id, ok: false, error: String(err?.message || err) });

@@ -33,6 +33,10 @@ export const CANONICAL_NOTARIZED_ASSETS_4663 = [
 ];
 
 const ETH_USD_FEED_4663 = "0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9";
+const POS_TOKEN_4663 = "0x6bD0182224B8bfF65e3701F5d130cce7f0f94E13";
+const POS_BONDING_CURVE_4663 = "0x27Df4c71cA997FAFE6b0b1B45646112FfBFD15c4";
+// PrincipalOSBondingCurve.getCurrentPrice() -> uint256 (wei ETH per POS)
+const CURVE_CURRENT_PRICE_SELECTOR = "0xeb91d37e";
 
 function encodeBalanceOf(address) {
   return `${BALANCE_OF_SELECTOR}${address.toLowerCase().replace(/^0x/, "").padStart(64, "0")}`;
@@ -86,9 +90,11 @@ export async function readPortfolioBalances({ rpcUrl, sovereignAccountAddress, f
   }
 
   const callData = encodeBalanceOf(sovereignAccountAddress);
-  const [ethHex, ethPriceUsd, ...balHexes] = await Promise.all([
+  const [ethHex, ethPriceUsd, posBalHex, posPriceHex, ...balHexes] = await Promise.all([
     jsonRpc(rpcUrl, "eth_getBalance", [sovereignAccountAddress, "latest"], fetchFn, 100),
     readFeedPriceUsd(rpcUrl, ETH_USD_FEED_4663, fetchFn),
+    jsonRpc(rpcUrl, "eth_call", [{ to: POS_TOKEN_4663, data: callData }, "latest"], fetchFn, 101).catch(() => "0x0"),
+    jsonRpc(rpcUrl, "eth_call", [{ to: POS_BONDING_CURVE_4663, data: CURVE_CURRENT_PRICE_SELECTOR }, "latest"], fetchFn, 102).catch(() => "0x0"),
     ...CANONICAL_NOTARIZED_ASSETS_4663.map((asset, i) =>
       jsonRpc(rpcUrl, "eth_call", [{ to: asset.tokenAddress, data: callData }, "latest"], fetchFn, 110 + i).catch(() => "0x0")
     ),
@@ -101,8 +107,26 @@ export async function readPortfolioBalances({ rpcUrl, sovereignAccountAddress, f
   let stablecoinReserveUsd = 0;
   let wethValueUsd = 0;
   let stockValueUsd = 0;
+  let posValueUsd = 0;
   const stockPositions = [];
   const assetBalances = {};
+
+  const posRaw = posBalHex && posBalHex !== "0x" ? BigInt(posBalHex) : 0n;
+  const posBalance = Number(formatUnits(posRaw, 18));
+  const posPriceEth = posPriceHex && posPriceHex !== "0x" ? Number(formatEther(BigInt(posPriceHex))) : 0;
+  const posPriceUsd = ethPriceUsd != null ? posPriceEth * ethPriceUsd : 0;
+  if (posRaw > 0n) {
+    posValueUsd = posBalance * posPriceUsd;
+  }
+  assetBalances.POS = {
+    address: POS_TOKEN_4663,
+    decimals: 18,
+    raw: posRaw.toString(),
+    balance: posBalance,
+    priceEth: posPriceEth,
+    priceUsd: Number(posPriceUsd.toFixed(10)),
+    valueUsd: Number(posValueUsd.toFixed(6)),
+  };
 
   for (let i = 0; i < CANONICAL_NOTARIZED_ASSETS_4663.length; i += 1) {
     const asset = CANONICAL_NOTARIZED_ASSETS_4663[i];
@@ -157,7 +181,7 @@ export async function readPortfolioBalances({ rpcUrl, sovereignAccountAddress, f
     }
   }
 
-  const navUsd = Number((ethValueUsd + stablecoinReserveUsd + wethValueUsd + stockValueUsd).toFixed(6));
+  const navUsd = Number((ethValueUsd + stablecoinReserveUsd + wethValueUsd + stockValueUsd + posValueUsd).toFixed(6));
   return {
     navUsd,
     collateralRatioPct: navUsd > 0 ? 100.0 : 0,
@@ -165,6 +189,7 @@ export async function readPortfolioBalances({ rpcUrl, sovereignAccountAddress, f
     ethGasReserveEth: Number(ethGasReserveEth.toFixed(8)),
     ethValueUsd: Number(ethValueUsd.toFixed(6)),
     stablecoinReserveUsd: Number(stablecoinReserveUsd.toFixed(6)),
+    posValueUsd: Number(posValueUsd.toFixed(6)),
     lighterMarginUsdg: 0.0,
     stockPositions,
     assetBalances,
