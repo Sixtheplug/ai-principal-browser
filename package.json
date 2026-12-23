@@ -9,7 +9,8 @@
     "test": "node --test tests/*.test.mjs",
     "glass": "node src/glass/server.mjs",
     "daemon": "node src/daemon.mjs",
-    "probe:4663": "node src/daemon.mjs --once"
+    "probe:4663": "node src/daemon.mjs --once",
+    "verify:4663": "node scripts/verify-live-4663.mjs"
   },
   "dependencies": {
     "ethers": "6.17.0"
