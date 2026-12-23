@@ -178,7 +178,7 @@ if (isMain) {
     await daemon.runPerceptionCycle();
     const server = createGlassServer({ getTelemetry: () => daemon.getTelemetry() });
     server.listen(port, host, () => {
-      console.log(`AI Principal Browser daemon + Glass Console listening at http://${host}:${port}`);
+      console.log(`Principal Web daemon + Glass Console listening at http://${host}:${port}`);
     });
   }
 }

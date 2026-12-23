@@ -120,6 +120,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number(process.env.GLASS_PORT || 4663);
   const server = createGlassServer();
   server.listen(port, host, () => {
-    console.log(`AI Principal Browser Glass Console listening at http://${host}:${port}`);
+    console.log(`Principal Web Glass Console listening at http://${host}:${port}`);
   });
 }

@@ -1,4 +1,4 @@
-# AI Principal Capital Browser on Robinhood Chain (`4663`)
+# Principal Web on Robinhood Chain (`4663`)
 
 A **headless, cryptographically sandboxed execution client** through which autonomous principal capital perceives onchain and offchain state, verifies counterparties, pays inline for data and compute via HTTP `402` (`x402`), enforces deterministic pre-flight and onchain ERC-4337 policy invariants, and settles across **Robinhood Chain Spot** (`4663`) and **Lighter RH** (`466324`) without a human clicking "Approve."
 
