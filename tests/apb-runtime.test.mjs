@@ -793,6 +793,20 @@ test("x402 v2 compute gateway: 402 split, paid proxy, secret scrubbing, replay/h
   }
 });
 
+test("x402 v2 compute gateway: refuses verify-only mode on non-loopback host unless explicitly allowed", () => {
+  assert.throws(
+    () =>
+      createComputeGatewayServer({
+        merchantPayTo: ACCT,
+        bindHost: "0.0.0.0",
+        settlementMode: "verify-only",
+        allowUnsafeVerifyOnly: false,
+      }),
+    /UNSAFE_PUBLIC_VERIFY_ONLY/
+  );
+});
+
+
 
 
 

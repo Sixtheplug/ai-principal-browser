@@ -20,3 +20,8 @@ npm run compile   # Compiles solc 0.8.30 (viaIR), checks Nitro bans & 96 KB cap
 npm test          # Runs @ethereumjs/vm policy tests + headless browser daemon & Glass console tests
 npm run glass     # Starts read-only Glass telemetry console on http://127.0.0.1:4663
 ```
+
+## x402 Compute Gateway
+- Command: `npm run gateway:compute` (defaults to `SETTLEMENT_MODE=onchain-4663`)
+- Discovery: `GET /.well-known/x402-compute.json`
+- Endpoints: `POST /v1/chat/completions` and `POST /v1/rpc` (`97/3` `USDG` split to `OSTreasuryRouter`)

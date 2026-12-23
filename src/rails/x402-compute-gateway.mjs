@@ -60,11 +60,15 @@ async function verifyOnchainReceipt4663({ rpcUrl, txHash, fetchFn }) {
   return body.result;
 }
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
+
 export function createComputeGatewayServer({
   merchantPayTo,
   osTreasuryAddress = CANONICAL_OS_TREASURY_4663,
   assetAddress = CANONICAL_USDG_4663,
   chainId = DEFAULT_CHAIN_ID,
+  bindHost = process.env.GATEWAY_HOST || "127.0.0.1",
+  allowUnsafeVerifyOnly = process.env.ALLOW_UNSAFE_VERIFY_ONLY === "1",
   upstreamLlmUrl = process.env.UPSTREAM_LLM_URL || "",
   upstreamLlmApiKey = process.env.UPSTREAM_LLM_API_KEY || "",
   upstreamRpcUrl = process.env.UPSTREAM_RPC_URL || "https://rpc.mainnet.chain.robinhood.com",
@@ -75,6 +79,17 @@ export function createComputeGatewayServer({
   baseResourceOrigin = null,
   fetchFn = fetch,
 } = {}) {
+  const normalizedHost = String(bindHost || "").trim().toLowerCase();
+  if (
+    settlementMode === "verify-only" &&
+    !LOOPBACK_HOSTS.has(normalizedHost) &&
+    !allowUnsafeVerifyOnly
+  ) {
+    throw new Error(
+      `UNSAFE_PUBLIC_VERIFY_ONLY: refusing to bind verify-only mode on non-loopback host (${bindHost})`
+    );
+  }
+
   const merchant = new PrincipalMerchantRail({
     principalAddress: merchantPayTo,
     osTreasuryAddress,
