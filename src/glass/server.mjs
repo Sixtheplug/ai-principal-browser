@@ -40,16 +40,13 @@ export function createDefaultTelemetryProvider() {
       primaryLiquidityOpen: isPrimaryLiquidityOpen(new Date()),
     },
     balanceSheet: {
-      navUsd: 100000.0,
-      collateralRatioPct: 100.0,
+      navUsd: 0.0,
+      collateralRatioPct: 0.0,
       unrealizedPnlUsd: 0.0,
-      ethGasReserveEth: 0.25,
-      stablecoinReserveUsd: 65000.0,
-      lighterMarginUsdg: 20000.0,
-      stockPositions: [
-        { symbol: "NVDA", tokenBalance: 20, underlyingPriceUsd: 140.0, uiMultiplier: 1.0, oraclePaused: false },
-        { symbol: "QQQ", tokenBalance: 24, underlyingPriceUsd: 508.33, uiMultiplier: 1.0, oraclePaused: false },
-      ],
+      ethGasReserveEth: 0.0,
+      stablecoinReserveUsd: 0.0,
+      lighterMarginUsdg: 0.0,
+      stockPositions: [],
     },
     invariants: {
       maxDailyDrawdownBps: 300,

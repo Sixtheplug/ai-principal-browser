@@ -8,7 +8,7 @@ import { X402Interceptor } from "./browser/x402-interceptor.mjs";
 import { PreFlightFirewall } from "./browser/preflight.mjs";
 import { CryptographicDevTools } from "./browser/devtools-audit.mjs";
 import { UnifiedExecutionRouter } from "./execution/unified-router.mjs";
-import { readLiveRobinhoodState } from "./browser/live-chain-reader.mjs";
+import { readLiveRobinhoodState, readPortfolioBalances } from "./browser/live-chain-reader.mjs";
 import { createGlassServer } from "./glass/server.mjs";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "./state/ledger.mjs";
 import { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663, CANONICAL_USDG_4663 } from "./rails/x402-merchant.mjs";
@@ -17,6 +17,7 @@ import { AutonomousCanaryController } from "./evolution/extension-loop.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
+const SIGNER_WORKER_PATH = path.join(__dirname, "signer", "signer-worker.mjs");
 const SECRET_ENV_PATTERN = /(KEY|SECRET|TOKEN|SIGNER|SCHNORR|MNEMONIC|SEED|PASSWORD|CREDENTIAL|AUTH)/i;
 const DEFAULT_MERCHANT_PRINCIPAL = "0xdaE8D306bcc2586a8735ab5577E972Dc4AfcbAa7";
 
@@ -32,16 +33,21 @@ export function buildStrippedWorkerEnv(sourceEnv = process.env) {
 
 export function createBrowserDaemon({
   rpcUrl,
+  executionMode = process.env.APB_EXECUTION_MODE || "read-only",
   sovereignAccountAddress = process.env.SOVEREIGN_ACCOUNT_ADDRESS || null,
   merchantPrincipalAddress = null,
   merchantBaseOrigin = null,
   ledgerDbPath = process.env.PRINCIPAL_LEDGER_DB || ":memory:",
   watchdogStallTimeoutMs = Number(process.env.WATCHDOG_STALL_TIMEOUT_MS || 15_000),
   watchdogIntervalMs = 0,
+  telemetryCacheTtlMs = 2_000,
   canaryConfig = {},
+  signerWorkerEnv = null,
   fetchFn = fetch,
 } = {}) {
+  const mode = String(executionMode || "read-only").toLowerCase() === "live" ? "live" : "read-only";
   const cfg = loadConfig();
+  const targetRpc = rpcUrl || process.env.ROBINHOOD_RPC_URL || cfg.mainnet.rpcUrl;
   const perception = new DualZonePerceptionEngine();
   const devtools = new CryptographicDevTools();
   const ledger = new PrincipalLedger({ dbPath: ledgerDbPath, chainId: cfg.mainnet.chainId });
@@ -59,11 +65,85 @@ export function createBrowserDaemon({
   const extensions = new ExtensionRegistry();
   const canary = new AutonomousCanaryController(canaryConfig);
 
+  let lastLiveChain = null;
+  let lastLiveChainAtMs = 0;
+  let lastBalanceSheet = null;
+  let lastBalanceSheetAtMs = 0;
+  let trybotWorker = null;
+  let signerWorker = null;
+  let ipcSeq = 0;
+  let signerSeq = 0;
+  const pendingIpc = new Map();
+  const pendingSigner = new Map();
+  let watchdogTimer = null;
+
+  function ensureSignerWorker() {
+    if (mode !== "live") {
+      throw new Error("READ_ONLY_DAEMON: signing disabled (set APB_EXECUTION_MODE=live)");
+    }
+    if (signerWorker && !signerWorker.killed) return signerWorker;
+    const worker = fork(SIGNER_WORKER_PATH, [], {
+      env: signerWorkerEnv ? { ...buildStrippedWorkerEnv(process.env), ...signerWorkerEnv } : { ...process.env },
+      stdio: ["ignore", "ignore", "inherit", "ipc"],
+    });
+    worker.on("message", (msg) => {
+      if (!msg || msg.id === undefined) return;
+      const waiter = pendingSigner.get(msg.id);
+      if (waiter) {
+        pendingSigner.delete(msg.id);
+        waiter.resolve(msg);
+      }
+    });
+    worker.on("exit", () => {
+      for (const [, waiter] of pendingSigner) {
+        waiter.reject(new Error("SIGNER_WORKER_EXITED"));
+      }
+      pendingSigner.clear();
+      if (signerWorker === worker) signerWorker = null;
+    });
+    signerWorker = worker;
+    return worker;
+  }
+
+  function callSignerWorker(payload, timeoutMs = 10_000) {
+    if (mode !== "live") {
+      return Promise.reject(new Error("READ_ONLY_DAEMON: signing disabled (set APB_EXECUTION_MODE=live)"));
+    }
+    const worker = ensureSignerWorker();
+    const id = ++signerSeq;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pendingSigner.delete(id);
+        reject(new Error("SIGNER_WORKER_TIMEOUT"));
+      }, timeoutMs);
+      pendingSigner.set(id, {
+        resolve: (val) => {
+          clearTimeout(timer);
+          resolve(val);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
+      worker.send({ ...payload, id });
+    });
+  }
+
   const x402 = new X402Interceptor({
     maxPerCallUsd: Number(process.env.X402_MAX_PER_CALL_USD || 0.5),
     epochBudgetUsd: Number(process.env.X402_EPOCH_BUDGET_USD || 25.0),
-    settlePayment: async () => {
-      throw new Error("READ_ONLY_DAEMON: signing disabled");
+    settlePayment: async (payment) => {
+      if (mode !== "live") {
+        throw new Error("READ_ONLY_DAEMON: signing disabled");
+      }
+      const resp = await callSignerWorker({
+        type: "sign_and_send",
+        rpcUrl: targetRpc,
+        tx: payment?.tx || payment,
+      });
+      if (!resp.ok) throw new Error(resp.error || "SIGNER_WORKER_ERROR");
+      return resp.txHash;
     },
   });
 
@@ -73,27 +153,36 @@ export function createBrowserDaemon({
     preflight: firewall,
     devtools,
     x402,
-    submitSpotTx: async () => {
-      throw new Error("READ_ONLY_DAEMON: broadcast disabled");
+    submitSpotTx: async (tx) => {
+      if (mode !== "live") {
+        throw new Error("READ_ONLY_DAEMON: broadcast disabled");
+      }
+      const resp = await callSignerWorker({ type: "sign_and_send", rpcUrl: targetRpc, tx, broadcast: true });
+      if (!resp.ok) throw new Error(resp.error || "SIGNER_WORKER_ERROR");
+      return resp.txHash;
     },
     waitSpotInclusion: async () => null,
     submitLighterOrder: async () => {
       throw new Error("READ_ONLY_DAEMON: Lighter execution disabled");
     },
-    signSpotFn: async () => {
-      throw new Error("READ_ONLY_DAEMON: signing disabled");
+    signSpotFn: async (tx) => {
+      if (mode !== "live") {
+        throw new Error("READ_ONLY_DAEMON: signing disabled");
+      }
+      const resp = await callSignerWorker({ type: "sign_and_send", rpcUrl: targetRpc, tx, broadcast: false });
+      if (!resp.ok) throw new Error(resp.error || "SIGNER_WORKER_ERROR");
+      return resp.signedTx;
     },
-    signLighterFn: async () => {
-      throw new Error("READ_ONLY_DAEMON: signing disabled");
+    signLighterFn: async (payload) => {
+      if (mode !== "live") {
+        throw new Error("READ_ONLY_DAEMON: signing disabled");
+      }
+      const resp = await callSignerWorker({ type: "sign_message", message: JSON.stringify(payload) });
+      if (!resp.ok) throw new Error(resp.error || "SIGNER_WORKER_ERROR");
+      return resp.signature;
     },
     lighterSigningChainId: cfg.lighterRh.signingChainId,
   });
-
-  let lastLiveChain = null;
-  let trybotWorker = null;
-  let ipcSeq = 0;
-  const pendingIpc = new Map();
-  let watchdogTimer = null;
 
   function ensureTrybotWorker() {
     if (trybotWorker && !trybotWorker.killed) return trybotWorker;
@@ -184,27 +273,58 @@ export function createBrowserDaemon({
     idempotencyKey,
     account,
     target,
+    data = "0x",
+    value = "0",
+    gasLimit = "250000",
     maxFeeWei = "30000000",
+    maxPriorityFeeWei = "0",
     arbBlockSubmitted = null,
     nowMs = Date.now(),
+    preflightCheck = null,
+    broadcast = true,
     submitFn,
   }) {
+    if (typeof preflightCheck === "function") {
+      await preflightCheck({ account, target, data, value, maxFeeWei });
+    }
     const reservation = ledger.reserveNonce({ idempotencyKey, account, target, maxFeeWei, nowMs });
     if (reservation.reused) {
       return { reused: true, record: reservation.record };
     }
-    if (typeof submitFn !== "function") {
+    let txHash = null;
+    if (typeof submitFn === "function") {
+      txHash = await submitFn(reservation.record);
+    } else if (mode === "live") {
+      const resp = await callSignerWorker({
+        type: "sign_and_send",
+        rpcUrl: targetRpc,
+        broadcast,
+        tx: {
+          to: target,
+          data,
+          value,
+          nonce: reservation.record.nonce,
+          gasLimit,
+          maxFeePerGas: maxFeeWei,
+          maxPriorityFeePerGas: maxPriorityFeeWei,
+          chainId: cfg.mainnet.chainId,
+        },
+      });
+      if (!resp.ok) {
+        throw new Error(resp.error || "SIGNER_WORKER_ERROR");
+      }
+      txHash = resp.txHash || resp.signedTx;
+    } else {
       throw new Error("READ_ONLY_DAEMON: broadcast disabled");
     }
-    const txHash = await submitFn(reservation.record);
     const updated = ledger.markBroadcast(idempotencyKey, { txHash, arbBlockSubmitted, nowMs });
     devtools.record({
       inputStateHash: "0x0",
-      modelAttestation: { mode: "ledger_dispatch", idempotencyKey },
+      modelAttestation: { mode: mode === "live" ? "live_signer_worker" : "ledger_dispatch", idempotencyKey },
       rail: "spot_4663",
-      status: "SIMULATED",
-      preflightSimDiff: { nonce: updated.nonce, target: updated.target, maxFeeWei: updated.max_fee_wei },
-      reasons: ["NONCE_RESERVED_AND_BROADCAST"],
+      status: mode === "live" && broadcast ? "SIMULATED" : "SIMULATED",
+      preflightSimDiff: { nonce: updated.nonce, target: updated.target, maxFeeWei: updated.max_fee_wei, txStatus: updated.status },
+      reasons: [mode === "live" ? (broadcast ? "LIVE_NONCE_RESERVED_AND_BROADCAST" : "LIVE_NONCE_RESERVED_AND_SIGNED") : "NONCE_RESERVED_AND_BROADCAST"],
       settledTxHash: txHash,
     });
     return { reused: false, record: updated };
@@ -237,8 +357,9 @@ export function createBrowserDaemon({
   }
 
   async function runPerceptionCycle() {
-    const live = await readLiveRobinhoodState({ rpcUrl, sovereignAccountAddress, fetchFn });
+    const live = await readLiveRobinhoodState({ rpcUrl: targetRpc, sovereignAccountAddress, fetchFn });
     lastLiveChain = live;
+    lastLiveChainAtMs = Date.now();
 
     // Seed counterparty resolver allowlist with verified live anchor bytecode hashes
     const anchorHashes = Object.values(live.verifiedAnchors)
@@ -263,7 +384,7 @@ export function createBrowserDaemon({
     const snapshot = perception.buildTypedSnapshot();
     const record = devtools.record({
       inputStateHash: snapshot.inputStateHash,
-      modelAttestation: { mode: "read_only_probe", daemon: "ai-principal-browser" },
+      modelAttestation: { mode: mode === "live" ? "live_probe" : "read_only_probe", daemon: "ai-principal-browser" },
       rail: "spot_4663",
       status: "SIMULATED",
       preflightSimDiff: {
@@ -279,9 +400,26 @@ export function createBrowserDaemon({
     return { live, snapshot, record };
   }
 
+  async function getSignerStatus() {
+    if (mode !== "live") {
+      return { ok: true, mode: "read-only", configured: false, isolated: true, workerSpawned: false };
+    }
+    const resp = await callSignerWorker({ type: "status" });
+    return { ...resp, isolated: true, workerSpawned: true };
+  }
+
   async function getTelemetry() {
-    if (!lastLiveChain) {
+    const nowMs = Date.now();
+    if (!lastLiveChain || nowMs - lastLiveChainAtMs >= telemetryCacheTtlMs) {
       await runPerceptionCycle();
+    }
+    if (!lastBalanceSheet || nowMs - lastBalanceSheetAtMs >= telemetryCacheTtlMs) {
+      lastBalanceSheet = await readPortfolioBalances({
+        rpcUrl: targetRpc,
+        sovereignAccountAddress,
+        fetchFn,
+      });
+      lastBalanceSheetAtMs = Date.now();
     }
     const live = lastLiveChain;
     return {
@@ -303,18 +441,7 @@ export function createBrowserDaemon({
         verifiedAnchors: live.verifiedAnchors,
         sovereignBalance: live.sovereignBalance,
       },
-      balanceSheet: {
-        navUsd: 100000.0,
-        collateralRatioPct: 100.0,
-        unrealizedPnlUsd: 0.0,
-        ethGasReserveEth: live.sovereignBalance ? Number(live.sovereignBalance.eth) : 0.25,
-        stablecoinReserveUsd: 65000.0,
-        lighterMarginUsdg: 20000.0,
-        stockPositions: [
-          { symbol: "NVDA", tokenBalance: 20, underlyingPriceUsd: 140.0, uiMultiplier: 1.0, oraclePaused: false },
-          { symbol: "QQQ", tokenBalance: 24, underlyingPriceUsd: 508.33, uiMultiplier: 1.0, oraclePaused: false },
-        ],
-      },
+      balanceSheet: lastBalanceSheet,
       invariants: {
         maxDailyDrawdownBps: 300,
         maxSingleAssetBps: 2000,
@@ -327,6 +454,9 @@ export function createBrowserDaemon({
         contractCapBytes: cfg.limits.maxContractBytecodeBytes,
       },
       runtime: {
+        executionMode: mode,
+        signerWorkerIsolated: true,
+        signerWorkerSpawned: Boolean(signerWorker && !signerWorker.killed),
         pendingLedgerTxs: ledger.listPending().length,
         registeredExtensions: extensions.list().length,
         merchantGrossUsdg6: merchant.totalGrossUnits.toString(),
@@ -345,6 +475,10 @@ export function createBrowserDaemon({
       trybotWorker.kill("SIGTERM");
       trybotWorker = null;
     }
+    if (signerWorker && !signerWorker.killed) {
+      signerWorker.kill("SIGTERM");
+      signerWorker = null;
+    }
     try {
       ledger.close();
     } catch {
@@ -353,8 +487,10 @@ export function createBrowserDaemon({
   }
 
   return {
+    executionMode: mode,
     runPerceptionCycle,
     getTelemetry,
+    getSignerStatus,
     dispatchSpotTx,
     startWatchdog,
     stopWatchdog,

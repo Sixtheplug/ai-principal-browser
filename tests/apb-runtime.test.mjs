@@ -361,3 +361,121 @@ test("daemon integration: x402-merchant enforces ceiling-rounded 97/3 split (1 b
     daemon.shutdown();
   }
 });
+
+test("daemon integration: read-only returns READ_ONLY_DAEMON while live mode dispatches via isolated signer-worker + PrincipalLedger", async () => {
+  const ro = createBrowserDaemon({ executionMode: "read-only", sovereignAccountAddress: ACCT });
+  try {
+    await assert.rejects(
+      () =>
+        ro.dispatchSpotTx({
+          idempotencyKey: "ro-tx-1",
+          account: ACCT,
+          target: USDG,
+          maxFeeWei: "30000000",
+        }),
+      /READ_ONLY_DAEMON/
+    );
+    const roStatus = await ro.getSignerStatus();
+    assert.equal(roStatus.mode, "read-only");
+    assert.equal(roStatus.workerSpawned, false);
+  } finally {
+    ro.shutdown();
+  }
+
+  // Disposable synthetic test key (never funded, broadcast: false)
+  const testKey = "0x" + "22".repeat(32);
+  const live = createBrowserDaemon({
+    executionMode: "live",
+    sovereignAccountAddress: ACCT,
+    signerWorkerEnv: { AGENT_SIGNER_PRIVATE_KEY: testKey },
+  });
+  try {
+    const status = await live.getSignerStatus();
+    assert.equal(status.ok, true);
+    assert.equal(status.mode, "live");
+    assert.equal(status.configured, true);
+    assert.equal(status.workerSpawned, true);
+    assert.ok(status.address && status.address.startsWith("0x"));
+    assert.notEqual(status.pid, process.pid);
+
+    live.ledger.syncOnchainNonce(ACCT, 7);
+    const out = await live.dispatchSpotTx({
+      idempotencyKey: "live-tx-offline-1",
+      account: ACCT,
+      target: USDG,
+      data: "0x",
+      value: "0",
+      maxFeeWei: "30000000",
+      broadcast: false,
+    });
+    assert.equal(out.reused, false);
+    assert.equal(out.record.nonce, 7);
+    assert.equal(out.record.status, "BROADCAST");
+    assert.ok(typeof out.record.tx_hash === "string" && out.record.tx_hash.startsWith("0x"));
+  } finally {
+    live.shutdown();
+  }
+});
+
+test("daemon integration: local /api/telemetry advances arbBlockNumber and returns real 0 NAV (no 100000 placeholder)", async () => {
+  let headBlock = 145_000_000n;
+  const mockFetch = async (_url, opts) => {
+    const req = JSON.parse(opts.body);
+    let result = "0x0";
+    if (req.method === "eth_chainId") {
+      result = "0x1237"; // 4663
+    } else if (req.method === "eth_call") {
+      const data = req.params?.[0]?.data || "";
+      if (data === "0xa3b1b31d") {
+        // ArbSys.arbBlockNumber()
+        result = "0x" + headBlock.toString(16).padStart(64, "0");
+      } else if (data === "0x41b247a8") {
+        // ArbGasInfo.getPricesInWei() -> 6 uint256 words
+        result = "0x" + "0".repeat(64 * 5) + (26_000_000n).toString(16).padStart(64, "0");
+      } else if (data.startsWith("0x70a08231")) {
+        // balanceOf -> 0
+        result = "0x" + "0".repeat(64);
+      } else if (data === "0xfeaf968c") {
+        // latestRoundData() -> ETH/USD = 2000.00 (8 dec)
+        const ans = (2000n * 100_000_000n).toString(16).padStart(64, "0");
+        result = "0x" + "0".repeat(64) + ans + "0".repeat(64 * 3);
+      } else if (data === "0x313ce567") {
+        result = "0x" + (8n).toString(16).padStart(64, "0");
+      }
+    } else if (req.method === "eth_getCode") {
+      result = "0x6000";
+    } else if (req.method === "eth_getBalance") {
+      result = "0x0";
+    }
+    return {
+      ok: true,
+      async json() {
+        return { jsonrpc: "2.0", id: req.id, result };
+      },
+    };
+  };
+
+  const daemon = createBrowserDaemon({
+    rpcUrl: "https://mock.invalid",
+    sovereignAccountAddress: ACCT,
+    telemetryCacheTtlMs: 0,
+    fetchFn: mockFetch,
+  });
+  try {
+    const t1 = await daemon.getTelemetry();
+    assert.equal(t1.liveChain.arbBlockNumber, "145000000");
+    assert.equal(t1.balanceSheet.navUsd, 0);
+    assert.equal(t1.balanceSheet.stablecoinReserveUsd, 0);
+    assert.deepEqual(t1.balanceSheet.stockPositions, []);
+    assert.equal(t1.runtime.executionMode, "read-only");
+
+    headBlock = 145_000_005n;
+    const t2 = await daemon.getTelemetry();
+    assert.equal(t2.liveChain.arbBlockNumber, "145000005");
+    assert.equal(t2.balanceSheet.navUsd, 0);
+    assert.deepEqual(t2.balanceSheet.stockPositions, []);
+  } finally {
+    daemon.shutdown();
+  }
+});
+
