@@ -11,7 +11,7 @@
   "approvedMrtdV2": "0xb9770b748f44a9c8c8132043d46fefd0d1c7baa5b0485b010ac99518cdbc23ee",
   "totalGasUsed": "16049585",
   "ethSpent": "0.000321621483402",
-  "deployerRemainingEth": "0.00115743661259",
+  "deployerRemainingEth": "0.001119788925776",
   "status": "LIVE_ON_ROBINHOOD_4663",
   "pendingMainnetAnchors": [],
   "externalAnchors": {
@@ -21,13 +21,14 @@
     "chainlinkDataStreamsVerifier": "0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7",
     "steakhouseUsdgVaultV2": "0xBeEff033F34C046626B8D0A041844C5d1A5409dd",
     "usdg": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
-    "sequencerUptimeFeed": "0x0000000000000000000000000000000000000000 (optional fallback — Chainlink L2 uptime feeds discontinued for new chains)",
+    "sequencerUptimeFeed": "0x0000000000000000000000000000000000000000 (optional fallback \u2014 Chainlink L2 uptime feeds discontinued for new chains)",
     "arbSys": "0x0000000000000000000000000000000000000064",
     "arbGasInfo": "0x000000000000000000000000000000000000006C",
     "ethUsdFeed": "0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9",
     "uniswapV4PoolManager": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
     "permanentLocker": "0x89dE22BbFe685949c3DA95287FeE6B7e260383f8",
-    "autonomousCapitalLaunchpadV4": "0x0C81EC07680A4c78d5433C786D28d841Fc5998e7"
+    "autonomousCapitalLaunchpadV4": "0x0C81EC07680A4c78d5433C786D28d841Fc5998e7",
+    "weth": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73"
   },
   "revenueGate": {
     "osTreasuryRouter": "0x9Cf19Db51E568F07092e51a29Fa2Dac49C2C00Ce",
@@ -158,11 +159,11 @@
     "UniswapStockSwapDriver": {
       "name": "UniswapStockSwapDriver",
       "phase": "3",
-      "address": "0xB7C625945B390226B61d3870AE4C0BeB94802015",
-      "txHash": "0xeb11265c754ebadb8d1e174a561a5b9e22e6ea14892e1fb86020fe5470123a7b",
-      "blockNumber": 144722818,
-      "gasUsed": "1776475",
-      "deployedBytes": 7800,
+      "address": "0xB633639fE33274C372cEe85bdF491362929CB0bE",
+      "txHash": "0x30a5db3617bcb7dce3a45bbbaed963c409047a3a1990e135e1d9930dc79e0329",
+      "blockNumber": 144731080,
+      "gasUsed": "1571696",
+      "deployedBytes": 6867,
       "feeEnforcement": "BYTECODE_ENFORCED_300_BPS",
       "custodyModel": "DIRECT_PRINCIPAL_OWNERSHIP_USDG_AND_RWA"
     },
@@ -511,11 +512,35 @@
       "txHash": "0x23272b0dd51d75f85eca4fcb6984e9c3179402ae76f90894e5bef2b06060ba51",
       "blockNumber": 144723194,
       "gasUsed": "26327"
+    },
+    {
+      "contract": "NotarizedRegistry",
+      "method": "setDriverApproved",
+      "label": "approve_v221_UniswapStockSwapDriver",
+      "args": [
+        "0xB633639fE33274C372cEe85bdF491362929CB0bE",
+        "true"
+      ],
+      "txHash": "0x31c3a5397fe866b35894d238ffc96042e289542b4687f7931686599553910967",
+      "blockNumber": 144731118,
+      "gasUsed": "48162"
+    },
+    {
+      "contract": "NotarizedRegistry",
+      "method": "setDriverApproved",
+      "label": "revoke_legacy_UniswapStockSwapDriver",
+      "args": [
+        "0xB7C625945B390226B61d3870AE4C0BeB94802015",
+        "false"
+      ],
+      "txHash": "0x3486d7a9c71c7ebfbe55c55427e4ba1d84bc8023c42d3a1b5edc4f00bbdf7110",
+      "blockNumber": 144731152,
+      "gasUsed": "26249"
     }
   ],
   "verification": {
     "zeroOrphanedRefsToOldGov": true,
-    "notarizedAssetsCount": 11,
+    "notarizedAssetsCount": 12,
     "allSeededAssetsVerified": true,
     "gatekeeperPendingIsNewGov": true,
     "teePendingIsNewGov": true,
@@ -555,7 +580,10 @@
     "v221LegacyDriversAllRevoked": true,
     "v221FeeChecksAllValid": true,
     "v221RwasAllPreserved": true,
-    "v221HandoversAllIntact": true
+    "v221HandoversAllIntact": true,
+    "propertyRightsAudit": "ZERO_SEIZURE_PATHS",
+    "wethNotarized": true,
+    "wethGasRefillVerified": true
   },
   "factoryAnchors": {
     "canonicalUsdgImpl": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
@@ -574,8 +602,16 @@
         "txHash": "0x4746a12a69722a0bb798d0b50d38aceaa92ed2c825737cdef303c9b80746e33b",
         "blockNumber": 144675205,
         "gasUsed": "47893"
+      },
+      {
+        "label": "WETH_IMPL",
+        "address": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+        "txHash": "0x8ac1d8b6b04e1b79d6e6d4059e49f1773a1f7247e1eae61ffea8eff89e3c8d3c",
+        "blockNumber": 144727511,
+        "gasUsed": "47875"
       }
-    ]
+    ],
+    "canonicalWethImpl": "0xc6b81b429797e0f555440b70cd99e032d7ae947e"
   },
   "notarizedAssets": [
     {
@@ -742,6 +778,21 @@
       "liveChainlinkPriceUsd": 329.578562,
       "txHash": "0xe01aea589c0ed7e2269a8a279f6f5b9a08b8f1ca6f76b2b543eda24628202b95",
       "blockNumber": 144675629
+    },
+    {
+      "symbol": "WETH",
+      "tokenAddress": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+      "assetClass": "GAS_REFILL_WRAPPER",
+      "decimals": 18,
+      "isERC8056": false,
+      "factoryAnchor": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "chainlinkFeed": "0x78F3556b67E17Df817D51Ef5a990cDaF09E8d3A9",
+      "feedDescription": "ETH / USD",
+      "feedHeartbeat": 86400,
+      "uiMultiplierSnapshot": "1",
+      "liveChainlinkPriceUsd": 1520.7,
+      "txHash": "0x83fc8b482228c79323e97334783357258c2d39297bff697ac2a82a9500abdb34",
+      "blockNumber": 144727548
     }
   ],
   "seedingGasUsed": "2147952",
@@ -749,5 +800,7 @@
   "feeEnforcement": "BYTECODE_ENFORCED_300_BPS",
   "custodyModel": "DIRECT_PRINCIPAL_OWNERSHIP_USDG_AND_RWA",
   "v221UpgradeGasUsed": "7351484",
-  "v221UpgradeEthSpent": "0.000147102639064"
+  "v221UpgradeEthSpent": "0.000147102639064",
+  "propertyRightsAudit": "ZERO_SEIZURE_PATHS",
+  "autonomousGasRefillAsset": "WETH"
 }
