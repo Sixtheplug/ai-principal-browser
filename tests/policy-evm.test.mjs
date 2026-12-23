@@ -237,3 +237,46 @@ test("Policy module enforces ERC-8056 split normalization, oraclePaused(), off-w
   assert.equal(r.ok, true);
   assert.equal(r.decoded[0], parseEther("15"));
 });
+
+test("Policy module supports address(0) sequencerUptimeFeed fallback while enforcing oraclePaused & upgradeability", async () => {
+  const env = await setupEnv();
+  let r = await env.call({
+    contract: env.policy,
+    fn: "setSequencerUptimeFeed",
+    args: ["0x0000000000000000000000000000000000000000"],
+  });
+  assert.equal(r.ok, true);
+
+  // Healthy feed passes when uptime feed is unset
+  r = await env.call({
+    contract: env.policy,
+    fn: "readValidatedTokenPriceUsd18",
+    args: [env.stockToken.address.toString()],
+  });
+  assert.equal(r.ok, true);
+  assert.equal(r.decoded[0], parseEther("100"));
+
+  // oraclePaused() still reverts
+  await env.call({ contract: env.stockFeed, fn: "setFeed", args: [100_00000000n, true, env.getNow()] });
+  r = await env.call({
+    contract: env.policy,
+    fn: "readValidatedTokenPriceUsd18",
+    args: [env.stockToken.address.toString()],
+  });
+  assert.equal(r.ok, false);
+
+  // Upgrading to a live feed re-enables sequencer down check
+  await env.call({ contract: env.stockFeed, fn: "setFeed", args: [100_00000000n, false, env.getNow()] });
+  await env.call({ contract: env.seqFeed, fn: "setState", args: [1, env.getNow()] });
+  await env.call({
+    contract: env.policy,
+    fn: "setSequencerUptimeFeed",
+    args: [env.seqFeed.address.toString()],
+  });
+  r = await env.call({
+    contract: env.policy,
+    fn: "readValidatedTokenPriceUsd18",
+    args: [env.stockToken.address.toString()],
+  });
+  assert.equal(r.ok, false);
+});

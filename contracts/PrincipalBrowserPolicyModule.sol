@@ -35,7 +35,9 @@ contract PrincipalBrowserPolicyModule {
     address public immutable sovereignAccount;
     IArbSys public immutable arbSys;
     IArbGasInfo public immutable arbGasInfo;
-    ISequencerUptimeFeed public immutable sequencerUptimeFeed;
+    ISequencerUptimeFeed public sequencerUptimeFeed;
+
+    event SequencerUptimeFeedUpdated(address indexed newFeed);
 
     // Mutable policy state
     FirewallState public firewallState;
@@ -107,8 +109,7 @@ contract PrincipalBrowserPolicyModule {
         if (
             _sovereignAccount == address(0) ||
             _arbSys == address(0) ||
-            _arbGasInfo == address(0) ||
-            _sequencerUptimeFeed == address(0)
+            _arbGasInfo == address(0)
         ) {
             revert ZeroAddress();
         }
@@ -145,8 +146,16 @@ contract PrincipalBrowserPolicyModule {
         emit PrimaryLiquidityModeUpdated(isOpen);
     }
 
+    function setSequencerUptimeFeed(address newFeed) external onlySovereign {
+        sequencerUptimeFeed = ISequencerUptimeFeed(newFeed);
+        emit SequencerUptimeFeedUpdated(newFeed);
+    }
+
     /// @notice Three-condition oracle guard for Robinhood Chain Stock Tokens.
+    ///         If sequencerUptimeFeed is unset (address(0)), skips only the L2 uptime feed lookup
+    ///         while keeping oraclePaused(), answer > 0, and heartbeat freshness checks enforced.
     function assertSequencerHealthy() public view {
+        if (address(sequencerUptimeFeed) == address(0)) return;
         (, int256 answer, uint256 startedAt,,) = sequencerUptimeFeed.latestRoundData();
         if (answer != 0) revert SequencerDown();
         uint256 elapsed = block.timestamp - startedAt;
