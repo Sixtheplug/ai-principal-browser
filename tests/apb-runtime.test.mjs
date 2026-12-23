@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import http from "node:http";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "../src/state/ledger.mjs";
+import { createComputeGatewayServer } from "../src/rails/x402-compute-gateway.mjs";
+import { callX402Compute, encodeX402Header } from "../src/rails/x402-compute-client.mjs";
 import { PrincipalMerchantRail, computeCeilMaintenanceFee } from "../src/rails/x402-merchant.mjs";
 import { ExtensionRegistry, CONSTITUTIONAL_INVARIANTS } from "../src/rails/extension-sdk.mjs";
 import { AutonomousTrybot, AutonomousCanaryController } from "../src/evolution/extension-loop.mjs";
@@ -621,6 +624,175 @@ test("daemon integration: syncPrincipalTelemetry returns unsigned calldata in re
     live.shutdown();
   }
 });
+
+test("x402 v2 compute gateway: 402 split, paid proxy, secret scrubbing, replay/hijack rejection, and daemon hook", async () => {
+  const SECRET_KEY = "sk-test-super-secret-upstream-key-99999";
+  let seenAuth = null;
+
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      if (req.url === "/v1/chat/completions") {
+        seenAuth = req.headers.authorization || null;
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ id: "cmpl-test", echoKey: SECRET_KEY, choices: [{ message: { content: "ok" } }] }));
+        return;
+      }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x1237" }));
+    });
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const upPort = upstream.address().port;
+
+  const { server: gw } = createComputeGatewayServer({
+    merchantPayTo: ACCT,
+    upstreamLlmUrl: `http://127.0.0.1:${upPort}/v1/chat/completions`,
+    upstreamLlmApiKey: SECRET_KEY,
+    upstreamRpcUrl: `http://127.0.0.1:${upPort}/rpc`,
+    priceChatUsdg6: "10000",
+    priceRpcUsdg6: "1000",
+    settlementMode: "verify-only",
+  });
+  await new Promise((r) => gw.listen(0, "127.0.0.1", r));
+  const gwPort = gw.address().port;
+  const gwBase = `http://127.0.0.1:${gwPort}`;
+
+  const roDaemon = createBrowserDaemon({ executionMode: "read-only", sovereignAccountAddress: ACCT });
+  const liveDaemon = createBrowserDaemon({
+    executionMode: "live",
+    sovereignAccountAddress: ACCT,
+    signerWorkerEnv: { AGENT_SIGNER_PRIVATE_KEY: "0x" + "55".repeat(32) },
+  });
+
+  try {
+    // 1. Manifest + healthz
+    const health = await (await fetch(`${gwBase}/healthz`)).json();
+    assert.deepEqual(health, { ok: true, chainId: 4663, asset: "USDG", feeBps: 300 });
+
+    const manifest = await (await fetch(`${gwBase}/.well-known/x402-compute.json`)).json();
+    assert.equal(manifest.payTo, ACCT);
+    assert.equal(manifest.treasury, TREASURY);
+    assert.equal(manifest.chainId, 4663);
+    assert.equal(manifest.asset, USDG);
+    assert.equal(manifest.feeBps, 300);
+
+    // 2. Unpaid 402 checks on both /v1/chat/completions and /v1/rpc
+    const unpaidChat = await fetch(`${gwBase}/v1/chat/completions`, { method: "POST", body: "{}" });
+    assert.equal(unpaidChat.status, 402);
+    const unpaidChatJson = await unpaidChat.json();
+    assert.equal(unpaidChatJson.challenge.splits.osTreasury.amount, "300");
+    assert.equal(unpaidChatJson.challenge.splits.principal.amount, "9700");
+
+    const unpaidRpc = await fetch(`${gwBase}/v1/rpc`, { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }) });
+    assert.equal(unpaidRpc.status, 402);
+    const unpaidRpcJson = await unpaidRpc.json();
+    assert.equal(unpaidRpcJson.challenge.splits.osTreasury.amount, "30");
+    assert.equal(unpaidRpcJson.challenge.splits.principal.amount, "970");
+
+    // Print sample payloads for verification report
+    console.log("SAMPLE_MANIFEST:", JSON.stringify(manifest));
+    console.log("SAMPLE_402_CHAT:", JSON.stringify(unpaidChatJson.challenge));
+
+    // 3. Client maxUsdg6 guard blocks BEFORE calling payFn
+    let payCalled = false;
+    await assert.rejects(
+      () =>
+        callX402Compute({
+          url: `${gwBase}/v1/chat/completions`,
+          body: { model: "gpt-4o-mini", messages: [] },
+          maxUsdg6: "9999",
+          payFn: async () => {
+            payCalled = true;
+            return {};
+          },
+        }),
+      /PRICE_EXCEEDS_MAX_USDG6/
+    );
+    assert.equal(payCalled, false);
+
+    // 4. Paid chat via callX402Compute succeeds & scrubs UPSTREAM_LLM_API_KEY
+    const savedProof = {
+      resourceUrl: `${gwBase}/v1/chat/completions`,
+      network: "eip155:4663",
+      asset: USDG,
+      amount: "10000",
+      treasuryFeePaid: "300",
+      principalNetPaid: "9700",
+      treasuryRecipient: TREASURY,
+      principalRecipient: ACCT,
+      authorizationNonce: "chat-nonce-1",
+    };
+    const paidChat = await callX402Compute({
+      url: `${gwBase}/v1/chat/completions`,
+      body: { model: "gpt-4o-mini", messages: [{ role: "user", content: "hi" }] },
+      maxUsdg6: "20000",
+      payFn: async () => savedProof,
+    });
+    assert.equal(paidChat.response.status, 200);
+    assert.equal(seenAuth, `Bearer ${SECRET_KEY}`);
+    assert.equal(paidChat.paymentReceipt?.settled, true);
+    assert.equal(paidChat.paymentReceipt?.treasuryFee, "300");
+    const chatText = await paidChat.response.text();
+    assert.equal(chatText.includes(SECRET_KEY), false);
+
+    // 5. Replay rejected with 402
+    const replayRes = await fetch(`${gwBase}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "PAYMENT-SIGNATURE": encodeX402Header(savedProof) },
+      body: "{}",
+    });
+    assert.equal(replayRes.status, 402);
+    const replayJson = await replayRes.json();
+    assert.equal(replayJson.error, "REPLAY_DETECTED");
+
+    // 6. Anti-hijack resource.url mismatch rejected with 402
+    const hijackRes = await fetch(`${gwBase}/v1/rpc`, {
+      method: "POST",
+      headers: {
+        "PAYMENT-SIGNATURE": encodeX402Header({
+          ...savedProof,
+          amount: "1000",
+          treasuryFeePaid: "30",
+          principalNetPaid: "970",
+          authorizationNonce: "rpc-hijack-1",
+        }),
+      },
+      body: "{}",
+    });
+    assert.equal(hijackRes.status, 402);
+    const hijackJson = await hijackRes.json();
+    assert.equal(hijackJson.error, "ANTI_HIJACK_RESOURCE_URL_MISMATCH");
+
+    // 7. daemon.requestPaidCompute respects read-only vs live
+    const roRes = await roDaemon.requestPaidCompute({
+      url: `${gwBase}/v1/rpc`,
+      body: { jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] },
+      maxUsdg6: "5000",
+    });
+    assert.equal(roRes.paid, false);
+    assert.equal(roRes.error, "READ_ONLY_DAEMON");
+    assert.equal(roRes.status, 402);
+
+    liveDaemon.ledger.syncOnchainNonce(ACCT, 1);
+    const liveRes = await liveDaemon.requestPaidCompute({
+      url: `${gwBase}/v1/rpc`,
+      body: { jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] },
+      maxUsdg6: "5000",
+      broadcast: false,
+    });
+    assert.equal(liveRes.paid, true);
+    assert.equal(liveRes.status, 200);
+    assert.equal(liveRes.paymentReceipt?.settled, true);
+  } finally {
+    roDaemon.shutdown();
+    liveDaemon.shutdown();
+    gw.close();
+    upstream.close();
+  }
+});
+
 
 
 

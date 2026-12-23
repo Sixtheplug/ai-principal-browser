@@ -17,6 +17,7 @@ import {
 import { createGlassServer } from "./glass/server.mjs";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "./state/ledger.mjs";
 import { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663, CANONICAL_USDG_4663 } from "./rails/x402-merchant.mjs";
+import { callX402Compute } from "./rails/x402-compute-client.mjs";
 import { ExtensionRegistry } from "./rails/extension-sdk.mjs";
 import { AutonomousCanaryController } from "./evolution/extension-loop.mjs";
 
@@ -494,6 +495,79 @@ export function createBrowserDaemon({
     return { dispatched: true, mode, unsignedTx, tx: dispatched };
   }
 
+  async function requestPaidCompute({
+    url,
+    body,
+    maxUsdg6,
+    preflightCheck = null,
+    buildProofFn = null,
+    broadcast = false,
+    fetchFn: customFetch = fetchFn,
+  } = {}) {
+    if (mode !== "live") {
+      const quoted = await callX402Compute({ url, body, maxUsdg6, expectedChainId: cfg.mainnet.chainId, fetchFn: customFetch });
+      return {
+        paid: false,
+        mode: "read-only",
+        error: quoted.challenge ? "READ_ONLY_DAEMON" : null,
+        status: quoted.response.status,
+        challenge: quoted.challenge,
+      };
+    }
+    const res = await callX402Compute({
+      url,
+      body,
+      maxUsdg6,
+      expectedChainId: cfg.mainnet.chainId,
+      fetchFn: customFetch,
+      payFn: async (challenge) => {
+        if (typeof preflightCheck === "function") {
+          await preflightCheck(challenge);
+        }
+        const txDispatch = await dispatchSpotTx({
+          idempotencyKey: `x402-compute-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          account: sovereignAccountAddress || "0x0000000000000000000000000000000000000000",
+          target: challenge.asset,
+          data: "0x",
+          value: "0",
+          broadcast,
+        });
+        if (typeof buildProofFn === "function") {
+          return buildProofFn(challenge, txDispatch.record);
+        }
+        return {
+          resourceUrl: challenge.resource.url,
+          network: challenge.network,
+          asset: challenge.asset,
+          amount: challenge.amount,
+          treasuryFeePaid: challenge.splits.osTreasury.amount,
+          principalNetPaid: challenge.splits.principal.amount,
+          treasuryRecipient: challenge.splits.osTreasury.to,
+          principalRecipient: challenge.splits.principal.to,
+          txHash: txDispatch.record.tx_hash,
+          authorizationNonce: `compute-${txDispatch.record.nonce}-${Date.now()}`,
+        };
+      },
+    });
+    devtools.record({
+      inputStateHash: "0x0",
+      modelAttestation: { mode: "live_x402_compute", url },
+      rail: "x402_opex",
+      status: res.paymentReceipt?.settled ? "EXECUTED" : "SIMULATED",
+      preflightSimDiff: { status: res.response.status, settled: Boolean(res.paymentReceipt?.settled) },
+      reasons: [res.paymentReceipt?.settled ? "X402_COMPUTE_SETTLED" : "X402_COMPUTE_UNSETTLED"],
+      settledTxHash: res.paymentReceipt?.digest || null,
+    });
+    return {
+      paid: Boolean(res.paymentReceipt?.settled),
+      mode: "live",
+      status: res.response.status,
+      response: res.response,
+      paymentReceipt: res.paymentReceipt,
+      challenge: res.challenge,
+    };
+  }
+
   async function getTelemetry() {
     const nowMs = Date.now();
     if (!lastLiveChain || nowMs - lastLiveChainAtMs >= telemetryCacheTtlMs) {
@@ -590,6 +664,7 @@ export function createBrowserDaemon({
     getTelemetry,
     getSignerStatus,
     syncPrincipalTelemetry,
+    requestPaidCompute,
     dispatchSpotTx,
     submitLighterOrder,
     startWatchdog,
