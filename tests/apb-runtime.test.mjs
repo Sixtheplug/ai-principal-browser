@@ -861,6 +861,76 @@ test("lighter-go ECgFp5 WASM: 40-byte pubkey, 80-byte auth/order signatures on 4
   console.log("WASM_PROOF:", JSON.stringify({ pubBytes: kp.publicKeyBytes, pubPrefix: kp.publicKeyHex.slice(0, 18) + "...", authFormat: auth.token.split(":").slice(0, 3).join(":") + ":<80B-hex>", orderSigBytes: ord.signatureBytes }));
 });
 
+test("x402 v2 compute gateway: POST /v1/compute/jobs enforces 19400/600 split, runs sandboxed code, and blocks process.env", async () => {
+  const { server: gw } = createComputeGatewayServer({
+    merchantPayTo: ACCT,
+    priceComputeJobUsdg6: "20000",
+    settlementMode: "verify-only",
+  });
+  await new Promise((r) => gw.listen(0, "127.0.0.1", r));
+  const gwBase = `http://127.0.0.1:${gw.address().port}`;
+  try {
+    const manifest = await (await fetch(`${gwBase}/.well-known/x402-compute.json`)).json();
+    assert.ok(manifest.endpoints.includes("/v1/compute/jobs"));
+    assert.equal(manifest.pricesUsdg6["/v1/compute/jobs"], "20000");
+
+    // 1. Unpaid returns 402 with exact 19400 / 600 split
+    const unpaid = await fetch(`${gwBase}/v1/compute/jobs`, { method: "POST", body: "{}" });
+    assert.equal(unpaid.status, 402);
+    const unpaidJson = await unpaid.json();
+    assert.equal(unpaidJson.challenge.splits.principal.amount, "19400");
+    assert.equal(unpaidJson.challenge.splits.osTreasury.amount, "600");
+
+    // 2. Paid local sandboxed job computes output cleanly
+    const paid = await callX402Compute({
+      url: `${gwBase}/v1/compute/jobs`,
+      body: { code: "(x) => ({ sum: x.a + x.b })", input: { a: 17, b: 25 } },
+      maxUsdg6: "20000",
+      payFn: async (ch) => ({
+        resourceUrl: ch.resource.url,
+        network: ch.network,
+        asset: ch.asset,
+        amount: ch.amount,
+        treasuryFeePaid: ch.splits.osTreasury.amount,
+        principalNetPaid: ch.splits.principal.amount,
+        treasuryRecipient: ch.splits.osTreasury.to,
+        principalRecipient: ch.splits.principal.to,
+        authorizationNonce: "job-nonce-1",
+      }),
+    });
+    assert.equal(paid.response.status, 200);
+    assert.equal(paid.paymentReceipt?.settled, true);
+    assert.equal(paid.paymentReceipt?.treasuryFee, "600");
+    const paidJson = await paid.response.json();
+    assert.equal(paidJson.ok, true);
+    assert.deepEqual(paidJson.result, { sum: 42 });
+
+    // 3. Sandbox blocks process.env access
+    const esc = await callX402Compute({
+      url: `${gwBase}/v1/compute/jobs`,
+      body: { code: "() => process.env" },
+      maxUsdg6: "20000",
+      payFn: async (ch) => ({
+        resourceUrl: ch.resource.url,
+        network: ch.network,
+        asset: ch.asset,
+        amount: ch.amount,
+        treasuryFeePaid: ch.splits.osTreasury.amount,
+        principalNetPaid: ch.splits.principal.amount,
+        treasuryRecipient: ch.splits.osTreasury.to,
+        principalRecipient: ch.splits.principal.to,
+        authorizationNonce: "job-nonce-esc",
+      }),
+    });
+    assert.equal(esc.response.status, 400);
+    const escJson = await esc.response.json();
+    assert.equal(escJson.error, "COMPUTE_JOB_FAILED");
+  } finally {
+    gw.close();
+  }
+});
+
+
 
 
 
