@@ -579,4 +579,48 @@ test("daemon integration: local /api/telemetry includes non-zero POS balance in 
   }
 });
 
+test("daemon integration: syncPrincipalTelemetry returns unsigned calldata in read-only and dispatches via signer-worker in live mode", async () => {
+  const ro = createBrowserDaemon({ executionMode: "read-only", agentId: 1, sovereignAccountAddress: ACCT });
+  try {
+    const res = await ro.syncPrincipalTelemetry({
+      agentId: 1,
+      navUsd18: (100n * 10n ** 18n).toString(),
+      solvencyEpochs: 1,
+    });
+    assert.equal(res.dispatched, false);
+    assert.equal(res.mode, "read-only");
+    assert.equal(res.unsignedTx.selector, "0x7ad4bdd3");
+    assert.equal(res.unsignedTx.to, "0xdaE8D306bcc2586a8735ab5577E972Dc4AfcbAa7");
+    assert.equal(res.unsignedTx.unsigned, true);
+    assert.equal(res.unsignedTx.data.length, 2 + 8 + 64 * 3);
+  } finally {
+    ro.shutdown();
+  }
+
+  const testKey = "0x" + "44".repeat(32);
+  const live = createBrowserDaemon({
+    executionMode: "live",
+    agentId: 1,
+    sovereignAccountAddress: ACCT,
+    signerWorkerEnv: { AGENT_SIGNER_PRIVATE_KEY: testKey },
+  });
+  try {
+    live.ledger.syncOnchainNonce(ACCT, 3);
+    const out = await live.syncPrincipalTelemetry({
+      agentId: 1,
+      navUsd18: (100n * 10n ** 18n).toString(),
+      solvencyEpochs: 1,
+      broadcast: false,
+      idempotencyKey: "sync-tel-live-1",
+    });
+    assert.equal(out.dispatched, true);
+    assert.equal(out.tx.record.nonce, 3);
+    assert.equal(out.tx.record.status, "BROADCAST");
+    assert.equal(out.unsignedTx.selector, "0x7ad4bdd3");
+  } finally {
+    live.shutdown();
+  }
+});
+
+
 

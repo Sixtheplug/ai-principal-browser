@@ -280,3 +280,55 @@ export async function readLiveRobinhoodState({
     sovereignBalance,
   };
 }
+
+export const PRINCIPAL_EVOLUTION_GOVERNOR_4663 = "0xdaE8D306bcc2586a8735ab5577E972Dc4AfcbAa7";
+const SYNC_TELEMETRY_SELECTOR = "0x7ad4bdd3";
+const EVOLUTION_WEIGHT_SELECTOR = "0x2c381ee1";
+const VERIFIED_NAV_SELECTOR = "0x8ca9d821";
+const ACTIVE_EPOCHS_SELECTOR = "0xafce05a3";
+
+export function buildSyncPrincipalTelemetryCalldata({ agentId, navUsd18, solvencyEpochs }) {
+  const id = Number(agentId);
+  if (!Number.isInteger(id) || id < 1) {
+    throw new Error(`INVALID_AGENT_ID:${agentId}`);
+  }
+  const nav = BigInt(navUsd18);
+  if (nav < 0n) throw new Error(`INVALID_NAV_USD18:${navUsd18}`);
+  const epochs = Number(solvencyEpochs);
+  if (!Number.isInteger(epochs) || epochs < 0) {
+    throw new Error(`INVALID_SOLVENCY_EPOCHS:${solvencyEpochs}`);
+  }
+  const data =
+    SYNC_TELEMETRY_SELECTOR +
+    BigInt(id).toString(16).padStart(64, "0") +
+    nav.toString(16).padStart(64, "0") +
+    BigInt(epochs).toString(16).padStart(64, "0");
+  return {
+    chainId: 4663,
+    to: PRINCIPAL_EVOLUTION_GOVERNOR_4663,
+    data,
+    value: "0",
+    method: "syncPrincipalTelemetry(uint256,uint256,uint256)",
+    selector: SYNC_TELEMETRY_SELECTOR,
+    unsigned: true,
+    args: { agentId: id, navUsd18: nav.toString(), solvencyEpochs: epochs },
+  };
+}
+
+export async function readGovernorTelemetryState({ rpcUrl, agentId, fetchFn = fetch } = {}) {
+  if (!agentId || !Number.isInteger(Number(agentId)) || Number(agentId) < 1) return null;
+  const padded = BigInt(agentId).toString(16).padStart(64, "0");
+  const [weightHex, navHex, epochsHex] = await Promise.all([
+    jsonRpc(rpcUrl, "eth_call", [{ to: PRINCIPAL_EVOLUTION_GOVERNOR_4663, data: `${EVOLUTION_WEIGHT_SELECTOR}${padded}` }, "latest"], fetchFn, 301).catch(() => "0x0"),
+    jsonRpc(rpcUrl, "eth_call", [{ to: PRINCIPAL_EVOLUTION_GOVERNOR_4663, data: `${VERIFIED_NAV_SELECTOR}${padded}` }, "latest"], fetchFn, 302).catch(() => "0x0"),
+    jsonRpc(rpcUrl, "eth_call", [{ to: PRINCIPAL_EVOLUTION_GOVERNOR_4663, data: `${ACTIVE_EPOCHS_SELECTOR}${padded}` }, "latest"], fetchFn, 303).catch(() => "0x0"),
+  ]);
+  const toBig = (h) => (h && h !== "0x" ? BigInt(h) : 0n);
+  return {
+    agentId: Number(agentId),
+    governor: PRINCIPAL_EVOLUTION_GOVERNOR_4663,
+    evolutionWeight: toBig(weightHex).toString(),
+    verifiedNavUsd18: toBig(navHex).toString(),
+    activeSolvencyEpochs: toBig(epochsHex).toString(),
+  };
+}

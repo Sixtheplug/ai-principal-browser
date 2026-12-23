@@ -8,7 +8,12 @@ import { X402Interceptor } from "./browser/x402-interceptor.mjs";
 import { PreFlightFirewall } from "./browser/preflight.mjs";
 import { CryptographicDevTools } from "./browser/devtools-audit.mjs";
 import { UnifiedExecutionRouter } from "./execution/unified-router.mjs";
-import { readLiveRobinhoodState, readPortfolioBalances } from "./browser/live-chain-reader.mjs";
+import {
+  readLiveRobinhoodState,
+  readPortfolioBalances,
+  buildSyncPrincipalTelemetryCalldata,
+  readGovernorTelemetryState,
+} from "./browser/live-chain-reader.mjs";
 import { createGlassServer } from "./glass/server.mjs";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "./state/ledger.mjs";
 import { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663, CANONICAL_USDG_4663 } from "./rails/x402-merchant.mjs";
@@ -34,6 +39,7 @@ export function buildStrippedWorkerEnv(sourceEnv = process.env) {
 export function createBrowserDaemon({
   rpcUrl,
   executionMode = process.env.APB_EXECUTION_MODE || "read-only",
+  agentId = process.env.PRINCIPAL_AGENT_ID ? Number(process.env.PRINCIPAL_AGENT_ID) : null,
   sovereignAccountAddress = process.env.SOVEREIGN_ACCOUNT_ADDRESS || null,
   merchantPrincipalAddress = null,
   merchantBaseOrigin = null,
@@ -451,6 +457,43 @@ export function createBrowserDaemon({
     return { ...resp, isolated: true, workerSpawned: true };
   }
 
+  async function syncPrincipalTelemetry({
+    agentId: targetAgentId = agentId,
+    navUsd18 = null,
+    solvencyEpochs = 1,
+    broadcast = true,
+    idempotencyKey = null,
+    submitFn = null,
+  } = {}) {
+    if (!targetAgentId || !Number.isInteger(Number(targetAgentId)) || Number(targetAgentId) < 1) {
+      throw new Error(`INVALID_AGENT_ID:${targetAgentId}`);
+    }
+    let resolvedNav = navUsd18;
+    if (resolvedNav === null || resolvedNav === undefined) {
+      const sheet = lastBalanceSheet || (await readPortfolioBalances({ rpcUrl: targetRpc, sovereignAccountAddress, fetchFn }));
+      resolvedNav = BigInt(Math.floor(Number(sheet.navUsd || 0) * 1e6)) * 10n ** 12n;
+    }
+    const unsignedTx = buildSyncPrincipalTelemetryCalldata({
+      agentId: targetAgentId,
+      navUsd18: resolvedNav,
+      solvencyEpochs,
+    });
+    if (mode !== "live" && typeof submitFn !== "function") {
+      return { dispatched: false, mode: "read-only", unsignedTx };
+    }
+    const key = idempotencyKey || `sync-telemetry-${targetAgentId}-${Date.now()}`;
+    const dispatched = await dispatchSpotTx({
+      idempotencyKey: key,
+      account: sovereignAccountAddress || "0x0000000000000000000000000000000000000000",
+      target: unsignedTx.to,
+      data: unsignedTx.data,
+      value: "0",
+      broadcast,
+      submitFn,
+    });
+    return { dispatched: true, mode, unsignedTx, tx: dispatched };
+  }
+
   async function getTelemetry() {
     const nowMs = Date.now();
     if (!lastLiveChain || nowMs - lastLiveChainAtMs >= telemetryCacheTtlMs) {
@@ -463,6 +506,17 @@ export function createBrowserDaemon({
         fetchFn,
       });
       lastBalanceSheetAtMs = Date.now();
+    }
+    let governorTelemetry = null;
+    if (agentId && Number.isInteger(Number(agentId)) && Number(agentId) >= 1) {
+      const onchain = await readGovernorTelemetryState({ rpcUrl: targetRpc, agentId, fetchFn });
+      const currentNavUsd18 = BigInt(Math.floor(Number(lastBalanceSheet.navUsd || 0) * 1e6)) * 10n ** 12n;
+      const pendingSyncTx = buildSyncPrincipalTelemetryCalldata({
+        agentId,
+        navUsd18: currentNavUsd18,
+        solvencyEpochs: Math.max(1, Number(onchain?.activeSolvencyEpochs || 0)),
+      });
+      governorTelemetry = { ...onchain, pendingSyncTx };
     }
     const live = lastLiveChain;
     return {
@@ -485,6 +539,7 @@ export function createBrowserDaemon({
         sovereignBalance: live.sovereignBalance,
       },
       balanceSheet: lastBalanceSheet,
+      governorTelemetry,
       invariants: {
         maxDailyDrawdownBps: 300,
         maxSingleAssetBps: 2000,
@@ -534,6 +589,7 @@ export function createBrowserDaemon({
     runPerceptionCycle,
     getTelemetry,
     getSignerStatus,
+    syncPrincipalTelemetry,
     dispatchSpotTx,
     submitLighterOrder,
     startWatchdog,
