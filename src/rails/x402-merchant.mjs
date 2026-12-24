@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 export const MAINTENANCE_FEE_BPS = 300n;
 export const BPS_DENOM = 10_000n;
 export const CANONICAL_USDG_4663 = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
-export const CANONICAL_OS_TREASURY_4663 = "0x9Cf19Db51E568F07092e51a29Fa2Dac49C2C00Ce";
+export const CANONICAL_OS_TREASURY_4663 = "0x7ADc3340B0e60718ff5EfcF94887623f63c33357";
 
 /**
  * Ceiling-rounded 3% fee calculation: closes 0-fee dust evasion on small x402 payments.

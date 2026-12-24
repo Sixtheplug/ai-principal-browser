@@ -16,7 +16,7 @@ import { ExtensionRegistry, CONSTITUTIONAL_INVARIANTS } from "../src/rails/exten
 import { AutonomousTrybot, AutonomousCanaryController } from "../src/evolution/extension-loop.mjs";
 
 const ACCT = "0x1111111111111111111111111111111111111111";
-const TREASURY = "0x9Cf19Db51E568F07092e51a29Fa2Dac49C2C00Ce";
+const TREASURY = "0x7ADc3340B0e60718ff5EfcF94887623f63c33357";
 const USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 
 test("PrincipalLedger enforces atomic nonces, idempotency, stale-RPC protection, and watchdog self-cancel", () => {
@@ -530,8 +530,8 @@ test("daemon integration: submitLighterOrder blocks in read-only, enforces 600 q
 });
 
 test("daemon integration: local /api/telemetry includes non-zero POS balance in assetBalances and navUsd", async () => {
-  const POS = "0x6bd0182224b8bff65e3701f5d130cce7f0f94e13";
-  const CURVE = "0x27df4c71ca997fafe6b0b1b45646112ffbfd15c4";
+  const POS = "0x71d5aea1f61275cd066ace2741ff4342b933f5a5";
+  const CURVE = "0xd05dc4715603e99acf5b27cfb9593aac6e782d80";
   const mockFetch = async (_url, opts) => {
     const req = JSON.parse(opts.body);
     let result = "0x0";
@@ -600,7 +600,7 @@ test("daemon integration: syncPrincipalTelemetry returns unsigned calldata in re
     assert.equal(res.dispatched, false);
     assert.equal(res.mode, "read-only");
     assert.equal(res.unsignedTx.selector, "0x7ad4bdd3");
-    assert.equal(res.unsignedTx.to, "0xdaE8D306bcc2586a8735ab5577E972Dc4AfcbAa7");
+    assert.equal(res.unsignedTx.to, "0x61AD3fd6f593f9DF987FdA7E110E20D952475Cf8");
     assert.equal(res.unsignedTx.unsigned, true);
     assert.equal(res.unsignedTx.data.length, 2 + 8 + 64 * 3);
   } finally {

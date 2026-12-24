@@ -25,7 +25,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
 const SIGNER_WORKER_PATH = path.join(__dirname, "signer", "signer-worker.mjs");
 const SECRET_ENV_PATTERN = /(KEY|SECRET|TOKEN|SIGNER|SCHNORR|MNEMONIC|SEED|PASSWORD|CREDENTIAL|AUTH)/i;
-const DEFAULT_MERCHANT_PRINCIPAL = "0xdaE8D306bcc2586a8735ab5577E972Dc4AfcbAa7";
+const DEFAULT_MERCHANT_PRINCIPAL = "0x61AD3fd6f593f9DF987FdA7E110E20D952475Cf8";
 
 export function buildStrippedWorkerEnv(sourceEnv = process.env) {
   const clean = {};
