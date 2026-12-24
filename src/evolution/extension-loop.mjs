@@ -33,7 +33,13 @@ export class AutonomousTrybot {
     return { ok: violations.length === 0, violations };
   }
 
-  replay({ source, fixtures = [] }) {
+  replay({
+    source,
+    fixtures = [],
+    driverImpl = null,
+    commitOrArtifactDigest = null,
+    timestamp = null,
+  }) {
     const scan = this.staticScan(source);
     if (!scan.ok) {
       return { ok: false, stage: "STATIC_SCAN", violations: scan.violations, results: [] };
@@ -79,7 +85,20 @@ export class AutonomousTrybot {
     }
 
     const codeHash = `0x${createHash("sha256").update(source).digest("hex")}`;
-    return { ok: true, stage: "PASSED", codeHash, violations: [], results };
+    const testsPassed = results.filter((r) => r.ok).length;
+    const digestInput = JSON.stringify({ codeHash, testsPassed, results });
+    const resolvedDigest =
+      commitOrArtifactDigest || `0x${createHash("sha256").update(digestInput).digest("hex")}`;
+    const resolvedTimestamp = timestamp ?? new Date().toISOString();
+    const trybotReceipt = {
+      driverImpl: driverImpl || null,
+      codeHash,
+      canaryPassed: true,
+      testsPassed,
+      timestamp: resolvedTimestamp,
+      commitOrArtifactDigest: resolvedDigest,
+    };
+    return { ok: true, stage: "PASSED", codeHash, violations: [], results, trybotReceipt };
   }
 }
 

@@ -930,6 +930,28 @@ test("x402 v2 compute gateway: POST /v1/compute/jobs enforces 19400/600 split, r
   }
 });
 
+test("AutonomousTrybot emits deterministic trybotReceipt matching DriverPackageStore bounty schema", () => {
+  const trybot = new AutonomousTrybot({ timeoutMs: 250 });
+  const source = "(input) => ({ swapUsdgToWeth: input.ethWei < 50000000000000, amountUsdg6: 5000000 })";
+  const fixtures = [
+    { name: "below_threshold", input: { ethWei: 10000000000000 }, assertFn: (o) => o.swapUsdgToWeth === true },
+    { name: "above_threshold", input: { ethWei: 90000000000000 }, assertFn: (o) => o.swapUsdgToWeth === false },
+  ];
+  const ts = "2026-12-24T00:00:00.000Z";
+  const r1 = trybot.replay({ source, fixtures, driverImpl: ACCT, timestamp: ts });
+  const r2 = trybot.replay({ source, fixtures, driverImpl: ACCT, timestamp: ts });
+  assert.equal(r1.ok, true);
+  assert.equal(r1.stage, "PASSED");
+  assert.deepEqual(r1.trybotReceipt, r2.trybotReceipt);
+  assert.equal(r1.trybotReceipt.driverImpl, ACCT);
+  assert.equal(r1.trybotReceipt.codeHash, r1.codeHash);
+  assert.match(r1.trybotReceipt.codeHash, /^0x[0-9a-f]{64}$/);
+  assert.equal(r1.trybotReceipt.canaryPassed, true);
+  assert.equal(r1.trybotReceipt.testsPassed, 2);
+  assert.equal(r1.trybotReceipt.timestamp, ts);
+  assert.match(r1.trybotReceipt.commitOrArtifactDigest, /^0x[0-9a-f]{64}$/);
+});
+
 
 
 

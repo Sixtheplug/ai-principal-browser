@@ -23,7 +23,7 @@ process.on("message", (msg) => {
     }
 
     if (type === "replay") {
-      const { source, fixtures = [] } = msg;
+      const { source, fixtures = [], driverImpl = null, commitOrArtifactDigest = null, timestamp = null } = msg;
       // Rebuild fixture assertions from declarative specs (functions cannot cross IPC).
       const builtFixtures = fixtures.map((fx) => ({
         name: fx.name || "fixture",
@@ -33,7 +33,13 @@ process.on("message", (msg) => {
             ? (out) => JSON.stringify(out) === JSON.stringify(fx.expectEqual)
             : (out) => out !== undefined,
       }));
-      const result = trybot.replay({ source, fixtures: builtFixtures });
+      const result = trybot.replay({
+        source,
+        fixtures: builtFixtures,
+        driverImpl,
+        commitOrArtifactDigest,
+        timestamp,
+      });
       process.send?.({ id, ok: result.ok, result });
       return;
     }
