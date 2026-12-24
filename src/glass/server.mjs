@@ -77,6 +77,12 @@ export function createGlassServer({ getTelemetry = createDefaultTelemetryProvide
   return http.createServer(async (req, res) => {
     const urlPath = (req.url || "/").split("?")[0];
 
+    if (urlPath === "/favicon.ico") {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
     if (urlPath === "/healthz") {
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ status: "ok", service: "ai-principal-browser-glass" }));

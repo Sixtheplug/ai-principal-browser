@@ -20,6 +20,14 @@ async function refresh() {
   const data = await res.json();
 
   document.getElementById("chain-badge").textContent = `Chain ${data.chain.chainId} · Lighter ${data.chain.lighterSigningChainId}`;
+  const liveBlock =
+    data.liveChain?.arbBlockNumber ??
+    data.blockNumber ??
+    data.decisionStream?.[0]?.preflightSimDiff?.arbBlockNumber ??
+    null;
+  document.getElementById("block-badge").textContent = liveBlock
+    ? `Block ${new Intl.NumberFormat("en-US").format(Number(liveBlock))}`
+    : "Block —";
   document.getElementById("session-badge").textContent = data.chain.primaryLiquidityOpen
     ? "24/5 Primary Liquidity Open"
     : "Off-Window Policy Active";
@@ -33,19 +41,58 @@ async function refresh() {
   document.getElementById("kpi-lighter").textContent = fmtUsd(data.balanceSheet.lighterMarginUsdg);
   document.getElementById("kpi-eth").textContent = `${data.balanceSheet.ethGasReserveEth} ETH`;
 
+  const bs = data.balanceSheet || {};
+  const ab = bs.assetBalances || {};
+  const rows = [];
+  if (Number(bs.ethGasReserveEth || 0) > 0) {
+    const ethVal = Number(bs.ethValueUsd || 0);
+    const ethUnit = Number(bs.ethGasReserveEth) > 0 ? ethVal / Number(bs.ethGasReserveEth) : 0;
+    rows.push({ symbol: "ETH", balance: bs.ethGasReserveEth, priceUsd: ethUnit, valueUsd: ethVal, badge: "GAS" });
+  }
+  if (ab.USDG && Number(ab.USDG.balance || 0) > 0) {
+    const usdgVal = Number(bs.stablecoinReserveUsd ?? ab.USDG.balance);
+    rows.push({ symbol: "USDG", balance: ab.USDG.balance, priceUsd: 1.0, valueUsd: usdgVal, badge: "STABLE" });
+  } else if (Number(bs.stablecoinReserveUsd || 0) > 0) {
+    rows.push({ symbol: "USDG", balance: bs.stablecoinReserveUsd, priceUsd: 1.0, valueUsd: bs.stablecoinReserveUsd, badge: "STABLE" });
+  }
+  if (ab.POS && Number(ab.POS.balance || 0) > 0) {
+    rows.push({
+      symbol: "POS",
+      balance: ab.POS.balance,
+      priceUsd: Number(ab.POS.priceUsd || 0),
+      valueUsd: Number(ab.POS.valueUsd ?? bs.posValueUsd ?? 0),
+      badge: "CURVE",
+    });
+  }
+  if (ab.WETH && Number(ab.WETH.balance || 0) > 0) {
+    rows.push({ symbol: "WETH", balance: ab.WETH.balance, priceUsd: 0, valueUsd: 0, badge: "WRAPPER" });
+  }
+  for (const p of bs.stockPositions || []) {
+    const val = Number(p.valueUsd ?? Number(p.tokenBalance || 0) * Number(p.underlyingPriceUsd || 0));
+    rows.push({
+      symbol: p.symbol,
+      balance: p.tokenBalance,
+      priceUsd: p.underlyingPriceUsd,
+      valueUsd: val,
+      badge: `${Number(p.uiMultiplier || 1).toFixed(4)}x · ${p.oraclePaused ? "PAUSED" : "LIVE"}`,
+    });
+  }
+
   const posBody = document.querySelector("#positions-table tbody");
-  posBody.innerHTML = data.balanceSheet.stockPositions
-    .map(
-      (p) => `
+  posBody.innerHTML = rows.length
+    ? rows
+        .map(
+          (r) => `
       <tr>
-        <td class="mono">${esc(p.symbol)}</td>
-        <td class="mono">${esc(p.tokenBalance)}</td>
-        <td class="mono">${fmtUsd(p.underlyingPriceUsd)}</td>
-        <td class="mono">${esc(p.uiMultiplier.toFixed(4))}x</td>
-        <td><span class="badge ${p.oraclePaused ? "" : "badge-gold"}">${p.oraclePaused ? "PAUSED" : "LIVE"}</span></td>
+        <td class="mono">${esc(r.symbol)}</td>
+        <td class="mono">${esc(r.balance)}</td>
+        <td class="mono">${r.priceUsd > 0 ? fmtUsd(r.priceUsd) : "—"}</td>
+        <td class="mono">${fmtUsd(r.valueUsd)}</td>
+        <td><span class="badge ${String(r.badge).includes("PAUSED") ? "" : "badge-gold"}">${esc(r.badge)}</span></td>
       </tr>`
-    )
-    .join("");
+        )
+        .join("")
+    : `<tr><td colspan="5" style="opacity:0.65">No funded positions</td></tr>`;
 
   const invRows = [
     ["Max Daily Drawdown", `${data.invariants.maxDailyDrawdownBps} bps (${(data.invariants.maxDailyDrawdownBps / 100).toFixed(2)}%)`],

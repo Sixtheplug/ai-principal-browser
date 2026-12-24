@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Principal Web — Glass Solvency &amp; Telemetry Console</title>
   <meta name="description" content="Read-only human viewport into the Principal Web on Robinhood Chain (4663): chain-verified NAV, active policy invariants, x402 unit economics, and SHA-256 decision stream." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2301201A'/%3E%3Ctext x='16' y='21' font-family='sans-serif' font-size='14' font-weight='700' text-anchor='middle' fill='%23D4AF37'%3EPB%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -20,6 +21,7 @@
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <span class="badge" id="chain-badge">Chain 4663</span>
+        <span class="badge mono" id="block-badge">Block —</span>
         <span class="badge badge-gold" id="session-badge">Checking session...</span>
         <span class="badge" id="audit-badge">Chain Pending</span>
       </div>
@@ -65,9 +67,9 @@
               <tr>
                 <th>Symbol</th>
                 <th>Balance</th>
-                <th>Underlying</th>
-                <th>ERC-8056 Mult</th>
-                <th>Oracle</th>
+                <th>Unit Price</th>
+                <th>Value (USD)</th>
+                <th>Mult / Status</th>
               </tr>
             </thead>
             <tbody></tbody>
