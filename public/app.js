@@ -28,6 +28,15 @@ async function refresh() {
   document.getElementById("block-badge").textContent = liveBlock
     ? `Block ${new Intl.NumberFormat("en-US").format(Number(liveBlock))}`
     : "Block —";
+  const gt = data.governorTelemetry;
+  const gtWeight = gt ? BigInt(gt.evolutionWeight || "0") : 0n;
+  const gtStage = gt
+    ? gtWeight > 0n
+      ? `VOTING_PRINCIPAL · w=${gtWeight}`
+      : `ATTESTED · w=0`
+    : "Stage: UNBOUND";
+  const stageEl = document.getElementById("stage-badge");
+  if (stageEl) stageEl.textContent = gtStage;
   document.getElementById("session-badge").textContent = data.chain.primaryLiquidityOpen
     ? "24/5 Primary Liquidity Open"
     : "Off-Window Policy Active";
