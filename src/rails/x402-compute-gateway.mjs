@@ -1,15 +1,18 @@
 import http from "node:http";
-import vm from "node:vm";
 import {
   PrincipalMerchantRail,
   CANONICAL_OS_TREASURY_4663,
   CANONICAL_USDG_4663,
+  computeCeilMaintenanceFee,
 } from "./x402-merchant.mjs";
+import { DEFAULT_REPLAY_DB_PATH } from "./x402-replay-store.mjs";
+import { runInIsolatedSandbox } from "../security/isolated-sandbox.mjs";
 
 const DEFAULT_CHAT_PRICE_USDG6 = "10000"; // $0.01
 const DEFAULT_RPC_PRICE_USDG6 = "1000"; // $0.001
 const DEFAULT_COMPUTE_JOB_PRICE_USDG6 = "20000"; // $0.02
 const DEFAULT_CHAIN_ID = 4663;
+const ERC20_TRANSFER_TOPIC0 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
 function readRawBody(req) {
   return new Promise((resolve, reject) => {
@@ -40,7 +43,11 @@ function scrubSecret(text, secret) {
   return text.split(secret).join("[REDACTED]");
 }
 
-async function verifyOnchainReceipt4663({ rpcUrl, txHash, fetchFn }) {
+function padTopicAddr(addr) {
+  return `0x${String(addr || "").toLowerCase().replace(/^0x/, "").padStart(64, "0")}`;
+}
+
+async function fetchReceipt({ rpcUrl, txHash, fetchFn }) {
   if (!txHash || !/^0x[0-9a-fA-F]{64}$/.test(txHash)) {
     throw new Error("ONCHAIN_TX_HASH_REQUIRED");
   }
@@ -62,6 +69,65 @@ async function verifyOnchainReceipt4663({ rpcUrl, txHash, fetchFn }) {
   return body.result;
 }
 
+function sumUsdgTransfersTo(receipt, assetAddress, recipientAddress) {
+  const assetLower = String(assetAddress).toLowerCase();
+  const recipientTopic = padTopicAddr(recipientAddress);
+  const logs = Array.isArray(receipt?.logs) ? receipt.logs : [];
+  let total = 0n;
+  for (const log of logs) {
+    if (
+      String(log?.address || "").toLowerCase() === assetLower &&
+      Array.isArray(log?.topics) &&
+      String(log.topics[0] || "").toLowerCase() === ERC20_TRANSFER_TOPIC0 &&
+      String(log.topics[2] || "").toLowerCase() === recipientTopic
+    ) {
+      const valHex = String(log.data || "0x0");
+      total += BigInt(valHex === "0x" ? "0x0" : valHex);
+    }
+  }
+  return total;
+}
+
+/**
+ * Verifies exact canonical USDG Transfer(address,address,uint256) logs on Robinhood Chain (4663).
+ * Supports BOTH:
+ *  1) Single atomic txHash containing USDG transfers to merchantPayTo AND osTreasuryAddress, OR
+ *  2) Paired { txHash, treasuryTxHash } where txHash pays merchantPayTo and treasuryTxHash pays osTreasuryAddress.
+ */
+export async function verifyOnchainReceipt4663({
+  rpcUrl,
+  txHash,
+  treasuryTxHash = null,
+  assetAddress = CANONICAL_USDG_4663,
+  merchantPayTo,
+  osTreasuryAddress = CANONICAL_OS_TREASURY_4663,
+  minGrossUsdg6,
+  fetchFn = fetch,
+}) {
+  const minGross = BigInt(minGrossUsdg6);
+  const expectedFee = computeCeilMaintenanceFee(minGross);
+  const expectedNet = minGross - expectedFee;
+
+  const primaryReceipt = await fetchReceipt({ rpcUrl, txHash, fetchFn });
+  const paidToMerchant = sumUsdgTransfersTo(primaryReceipt, assetAddress, merchantPayTo);
+  let paidToTreasury = sumUsdgTransfersTo(primaryReceipt, assetAddress, osTreasuryAddress);
+
+  if (treasuryTxHash) {
+    const treasuryReceipt = await fetchReceipt({ rpcUrl, txHash: treasuryTxHash, fetchFn });
+    paidToTreasury += sumUsdgTransfersTo(treasuryReceipt, assetAddress, osTreasuryAddress);
+  }
+
+  if (paidToMerchant < expectedNet || paidToTreasury < expectedFee) {
+    throw new Error("INSUFFICIENT_OR_MISSING_USDG_LOGS");
+  }
+  return {
+    txHash,
+    treasuryTxHash: treasuryTxHash || null,
+    paidToMerchant: paidToMerchant.toString(),
+    paidToTreasury: paidToTreasury.toString(),
+  };
+}
+
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 
 export function createComputeGatewayServer({
@@ -80,6 +146,9 @@ export function createComputeGatewayServer({
   priceComputeJobUsdg6 = process.env.PRICE_COMPUTE_JOB_USDG6 || DEFAULT_COMPUTE_JOB_PRICE_USDG6,
   supportedModels = ["gpt-4o-mini", "gpt-4o", "claude-3-5-sonnet"],
   settlementMode = process.env.SETTLEMENT_MODE || "verify-only",
+  replayDbPath = process.env.X402_REPLAY_DB_PATH || DEFAULT_REPLAY_DB_PATH,
+  replayStore = null,
+  sandboxTimeoutMs = 2_000,
   baseResourceOrigin = null,
   fetchFn = fetch,
 } = {}) {
@@ -100,6 +169,8 @@ export function createComputeGatewayServer({
     assetAddress,
     chainId,
     baseResourceOrigin,
+    replayDbPath,
+    replayStore,
   });
 
   const pricesUsdg6 = {
@@ -108,22 +179,18 @@ export function createComputeGatewayServer({
     "/v1/compute/jobs": String(priceComputeJobUsdg6),
   };
 
-  function runSandboxedComputeJob(rawBody) {
+  async function runSandboxedComputeJob(rawBody) {
     const reqJson = JSON.parse(rawBody || "{}");
     const code = String(reqJson.code || "");
     if (!code) {
       throw new Error("MISSING_JOB_CODE");
     }
-    const sandbox = Object.create(null);
-    sandbox.input = reqJson.input ?? null;
-    const context = vm.createContext(sandbox, {
-      codeGeneration: { strings: false, wasm: false },
+    const result = await runInIsolatedSandbox({
+      code,
+      input: reqJson.input ?? null,
+      timeoutMs: sandboxTimeoutMs,
     });
-    const script = new vm.Script(`"use strict"; (${code})(input)`, {
-      filename: "compute-job.vm",
-    });
-    const result = script.runInContext(context, { timeout: 2000 });
-    return { ok: true, mode: "local_vm_sandbox", result };
+    return { ok: true, mode: "quickjs_wasm_env_stripped_sandbox", result };
   }
 
   function buildResourceUrl(req, urlPath) {
@@ -142,6 +209,26 @@ export function createComputeGatewayServer({
     res.end(JSON.stringify(payload));
   }
 
+  async function verifyAndSettle(resourceUrl, priceUsdg6, paymentProof) {
+    const proofAmount = BigInt(paymentProof.amount || "0");
+    if (proofAmount < BigInt(priceUsdg6)) {
+      throw new Error("AMOUNT_BELOW_PRICE");
+    }
+    if (settlementMode === "onchain-4663") {
+      await verifyOnchainReceipt4663({
+        rpcUrl: upstreamRpcUrl,
+        txHash: paymentProof.txHash,
+        treasuryTxHash: paymentProof.treasuryTxHash || null,
+        assetAddress,
+        merchantPayTo,
+        osTreasuryAddress,
+        minGrossUsdg6: proofAmount,
+        fetchFn,
+      });
+    }
+    return merchant.verifyAndRecordSettlement({ resourceUrl, paymentProof });
+  }
+
   async function handlePaidProxy(req, res, { urlPath, priceUsdg6, description, upstreamUrl, authKey }) {
     const resourceUrl = buildResourceUrl(req, urlPath);
     const paymentHeader = req.headers["payment-signature"] || req.headers["x-payment"];
@@ -156,29 +243,14 @@ export function createComputeGatewayServer({
       return sendJson(
         res,
         402,
-        {
-          error: "PAYMENT_REQUIRED",
-          x402Version: 2,
-          challenge: challengeRes.challenge,
-        },
+        { error: "PAYMENT_REQUIRED", x402Version: 2, challenge: challengeRes.challenge },
         challengeRes.headers
       );
     }
 
     let settlement;
     try {
-      const proofAmount = BigInt(paymentProof.amount || "0");
-      if (proofAmount < BigInt(priceUsdg6)) {
-        throw new Error("AMOUNT_BELOW_PRICE");
-      }
-      if (settlementMode === "onchain-4663") {
-        await verifyOnchainReceipt4663({
-          rpcUrl: upstreamRpcUrl,
-          txHash: paymentProof.txHash,
-          fetchFn,
-        });
-      }
-      settlement = merchant.verifyAndRecordSettlement({ resourceUrl, paymentProof });
+      settlement = await verifyAndSettle(resourceUrl, priceUsdg6, paymentProof);
     } catch (err) {
       const challengeRes = merchant.createPaymentRequired({
         resourceUrl,
@@ -270,6 +342,7 @@ export function createComputeGatewayServer({
         asset: assetAddress,
         feeBps: 300,
         settlementMode,
+        sandbox: "quickjs_wasm_env_stripped_subprocess",
         endpoints: ["/v1/chat/completions", "/v1/rpc", "/v1/compute/jobs"],
         pricesUsdg6,
         supportedModels,
@@ -324,17 +397,7 @@ export function createComputeGatewayServer({
       }
       let settlement;
       try {
-        if (BigInt(paymentProof.amount || "0") < BigInt(priceComputeJobUsdg6)) {
-          throw new Error("AMOUNT_BELOW_PRICE");
-        }
-        if (settlementMode === "onchain-4663") {
-          await verifyOnchainReceipt4663({
-            rpcUrl: upstreamRpcUrl,
-            txHash: paymentProof.txHash,
-            fetchFn,
-          });
-        }
-        settlement = merchant.verifyAndRecordSettlement({ resourceUrl, paymentProof });
+        settlement = await verifyAndSettle(resourceUrl, priceComputeJobUsdg6, paymentProof);
       } catch (err) {
         const challengeRes = merchant.createPaymentRequired({
           resourceUrl,
@@ -354,7 +417,7 @@ export function createComputeGatewayServer({
       }
       const rawBody = await readRawBody(req);
       try {
-        const out = runSandboxedComputeJob(rawBody);
+        const out = await runSandboxedComputeJob(rawBody);
         return sendJson(res, 200, out, settlement.headers);
       } catch (err) {
         return sendJson(

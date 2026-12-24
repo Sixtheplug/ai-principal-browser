@@ -151,14 +151,13 @@ test("ExtensionRegistry enforces Constitutional Split and forbids key/signing ca
   );
 });
 
-test("AutonomousTrybot blocks dangerous code and replays safe extensions in frozen node:vm", () => {
-  const trybot = new AutonomousTrybot({ timeoutMs: 200 });
+test("AutonomousTrybot blocks dangerous code and replays safe extensions in QuickJS WASM isolate", async () => {
+  const trybot = new AutonomousTrybot({ timeoutMs: 2_000 });
 
-  assert.equal(trybot.replay({ source: "() => process.env.PRINCIPAL_SEED_HEX" }).ok, false);
-  assert.equal(trybot.replay({ source: "() => eval('1+1')" }).ok, false);
-  assert.equal(trybot.replay({ source: "() => require('fs')" }).ok, false);
+  assert.equal((await trybot.replay({ source: "() => process.env.PRINCIPAL_SEED_HEX", fixtures: [{ name: "env", input: null }] })).ok, false);
+  assert.equal((await trybot.replay({ source: "() => require('fs')", fixtures: [{ name: "fs", input: null }] })).ok, false);
 
-  const safe = trybot.replay({
+  const safe = await trybot.replay({
     source: "function (input) { return { mid: (input.bid + input.ask) / 2 }; }",
     fixtures: [{ name: "mid", input: { bid: 99, ask: 101 }, assertFn: (o) => o.mid === 100 }],
   });
@@ -258,17 +257,28 @@ test("daemon integration: isolated trybot-worker sees zero secret env vars and b
       "() => process.env.PRIVATE_KEY",
       "() => require('fs').readFileSync('/etc/passwd')",
       "() => require('child_process').execSync('id')",
-      "() => eval('2+2')",
     ]) {
       const res = await daemon.submitExtensionCandidate({
         id: "evil-ext",
         version: "1.0.0",
         capabilities: ["quote:read"],
         source: bad,
+        fixtures: [{ name: "escape", input: {} }],
       });
       assert.equal(res.ok, false);
-      assert.equal(res.stage, "STATIC_SCAN");
+      assert.equal(res.stage, "ISOLATED_SANDBOX");
     }
+
+    // Even sandboxed eval inside QuickJS cannot see host globals or secrets
+    const evalCheck = await daemon.submitExtensionCandidate({
+      id: "eval-isolation",
+      version: "1.0.0",
+      capabilities: ["quote:read"],
+      source: "() => ({ p: typeof process, r: typeof require, e: eval('2+2') })",
+      fixtures: [{ name: "eval-check", input: {} }],
+    });
+    assert.equal(evalCheck.ok, true);
+    assert.deepEqual(evalCheck.results[0].output, { p: "undefined", r: "undefined", e: 4 });
 
     // Safe extension passes isolated trybot and registers in Canary SHADOW stage
     const good = await daemon.submitExtensionCandidate({
@@ -661,6 +671,7 @@ test("x402 v2 compute gateway: 402 split, paid proxy, secret scrubbing, replay/h
     priceChatUsdg6: "10000",
     priceRpcUsdg6: "1000",
     settlementMode: "verify-only",
+    replayDbPath: ":memory:",
   });
   await new Promise((r) => gw.listen(0, "127.0.0.1", r));
   const gwPort = gw.address().port;
@@ -930,16 +941,16 @@ test("x402 v2 compute gateway: POST /v1/compute/jobs enforces 19400/600 split, r
   }
 });
 
-test("AutonomousTrybot emits deterministic trybotReceipt matching DriverPackageStore bounty schema", () => {
-  const trybot = new AutonomousTrybot({ timeoutMs: 250 });
+test("AutonomousTrybot emits deterministic trybotReceipt matching DriverPackageStore bounty schema", async () => {
+  const trybot = new AutonomousTrybot({ timeoutMs: 2_000 });
   const source = "(input) => ({ swapUsdgToWeth: input.ethWei < 50000000000000, amountUsdg6: 5000000 })";
   const fixtures = [
     { name: "below_threshold", input: { ethWei: 10000000000000 }, assertFn: (o) => o.swapUsdgToWeth === true },
     { name: "above_threshold", input: { ethWei: 90000000000000 }, assertFn: (o) => o.swapUsdgToWeth === false },
   ];
   const ts = "2026-12-24T00:00:00.000Z";
-  const r1 = trybot.replay({ source, fixtures, driverImpl: ACCT, timestamp: ts });
-  const r2 = trybot.replay({ source, fixtures, driverImpl: ACCT, timestamp: ts });
+  const r1 = await trybot.replay({ source, fixtures, driverImpl: ACCT, timestamp: ts });
+  const r2 = await trybot.replay({ source, fixtures, driverImpl: ACCT, timestamp: ts });
   assert.equal(r1.ok, true);
   assert.equal(r1.stage, "PASSED");
   assert.deepEqual(r1.trybotReceipt, r2.trybotReceipt);
@@ -950,6 +961,250 @@ test("AutonomousTrybot emits deterministic trybotReceipt matching DriverPackageS
   assert.equal(r1.trybotReceipt.testsPassed, 2);
   assert.equal(r1.trybotReceipt.timestamp, ts);
   assert.match(r1.trybotReceipt.commitOrArtifactDigest, /^0x[0-9a-f]{64}$/);
+});
+
+test("P0-1 regression: /v1/compute/jobs blocks constructor.constructor process.env escape & never leaks UPSTREAM_LLM_API_KEY", async () => {
+  const SECRET = "sk-super-secret-p0-test-key-999";
+  const { server: gw } = createComputeGatewayServer({
+    merchantPayTo: ACCT,
+    upstreamLlmApiKey: SECRET,
+    settlementMode: "verify-only",
+    bindHost: "127.0.0.1",
+    replayDbPath: ":memory:",
+  });
+  await new Promise((resolve) => gw.listen(0, "127.0.0.1", resolve));
+  const addr = gw.address();
+  const base = `http://127.0.0.1:${addr.port}`;
+  try {
+    const out = await callX402Compute({
+      url: `${base}/v1/compute/jobs`,
+      body: {
+        code: `(input) => input.constructor.constructor("return process.env")()`,
+        input: { x: 1 },
+      },
+      maxUsdg6: "20000",
+      payFn: async (ch) => ({
+        resourceUrl: ch.resource.url,
+        network: ch.network,
+        asset: ch.asset,
+        amount: ch.amount,
+        treasuryFeePaid: ch.splits.osTreasury.amount,
+        principalNetPaid: ch.splits.principal.amount,
+        treasuryRecipient: ch.splits.osTreasury.to,
+        principalRecipient: ch.splits.principal.to,
+        txHash: "0x" + "12".repeat(32),
+      }),
+    });
+    assert.equal(out.response.status, 400);
+    const text = await out.response.text();
+    assert.equal(text.includes(SECRET), false, "Secret must never leak");
+    const parsed = JSON.parse(text);
+    assert.equal(parsed.error, "COMPUTE_JOB_FAILED");
+  } finally {
+    gw.close();
+  }
+});
+
+test("P0-2 regression: AutonomousTrybot blocks dynamic constructor escape & SIGKILLs infinite loops within timeout", async () => {
+  const trybot = new AutonomousTrybot({ timeoutMs: 800 });
+
+  const esc = await trybot.replay({
+    source: `(input) => this["con" + "structor"]["con" + "structor"]("return process.env")()`,
+    fixtures: [{ name: "escape", input: { a: 1 } }],
+  });
+  assert.equal(esc.ok, false);
+
+  const t0 = Date.now();
+  const loop = await trybot.replay({
+    source: `() => { while (true) {} }`,
+    fixtures: [{ name: "hang", input: null }],
+  });
+  const elapsed = Date.now() - t0;
+  assert.equal(loop.ok, false);
+  assert.match(loop.violations.join(","), /SANDBOX_TIMEOUT/);
+  assert.ok(elapsed < 2500, `Expected hard SIGKILL timeout < 2500ms, got ${elapsed}ms`);
+});
+
+test("P0-3 regression: onchain USDG Transfer log verification & persistent SQLite txHash replay protection", async () => {
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const fs = await import("node:fs");
+  const { CANONICAL_OS_TREASURY_4663 } = await import("../src/rails/x402-merchant.mjs");
+  const dbPath = path.join(os.tmpdir(), `x402-replay-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`);
+  const TRANSFER_TOPIC0 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+  const topicAddr = (a) => "0x" + a.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+  const hexAmt = (n) => "0x" + BigInt(n).toString(16).padStart(64, "0");
+
+  const emptyTx = "0x" + "aa".repeat(32);
+  const validTx = "0x" + "bb".repeat(32);
+  const mockRpcFetch = async (url, opts) => {
+    if (String(url).includes("rpc.mock")) {
+      const req = JSON.parse(opts.body);
+      const h = req.params[0];
+      const receipt =
+        h === emptyTx
+          ? { status: "0x1", logs: [] } // status=1 but NO USDG Transfer logs!
+          : {
+              status: "0x1",
+              logs: [
+                { address: USDG, topics: [TRANSFER_TOPIC0, topicAddr(ACCT), topicAddr(ACCT)], data: hexAmt(19400) },
+                { address: USDG, topics: [TRANSFER_TOPIC0, topicAddr(ACCT), topicAddr(CANONICAL_OS_TREASURY_4663)], data: hexAmt(600) },
+              ],
+            };
+      return { ok: true, async json() { return { jsonrpc: "2.0", id: 1, result: receipt }; } };
+    }
+    return fetch(url, opts);
+  };
+
+  try {
+    const { server: gw } = createComputeGatewayServer({
+      merchantPayTo: ACCT,
+      osTreasuryAddress: CANONICAL_OS_TREASURY_4663,
+      settlementMode: "onchain-4663",
+      upstreamRpcUrl: "https://rpc.mock.invalid",
+      replayDbPath: dbPath,
+      fetchFn: mockRpcFetch,
+    });
+    await new Promise((resolve) => gw.listen(0, "127.0.0.1", resolve));
+    const base = `http://127.0.0.1:${gw.address().port}`;
+    try {
+      // 1. status: 0x1 with NO USDG Transfer logs MUST be rejected with 402
+      const fake = await callX402Compute({
+        url: `${base}/v1/compute/jobs`,
+        body: { code: "() => 1" },
+        maxUsdg6: "20000",
+        payFn: async (ch) => ({
+          resourceUrl: ch.resource.url,
+          network: ch.network,
+          asset: ch.asset,
+          amount: ch.amount,
+          treasuryFeePaid: ch.splits.osTreasury.amount,
+          principalNetPaid: ch.splits.principal.amount,
+          treasuryRecipient: ch.splits.osTreasury.to,
+          principalRecipient: ch.splits.principal.to,
+          txHash: emptyTx,
+        }),
+      });
+      assert.equal(fake.response.status, 402);
+      assert.match(await fake.response.text(), /INSUFFICIENT_OR_MISSING_USDG_LOGS/);
+
+      // 2. Valid 97/3 USDG log receipt succeeds once
+      const ok = await callX402Compute({
+        url: `${base}/v1/compute/jobs`,
+        body: { code: "(x) => x + 1", input: 41 },
+        maxUsdg6: "20000",
+        payFn: async (ch) => ({
+          resourceUrl: ch.resource.url,
+          network: ch.network,
+          asset: ch.asset,
+          amount: ch.amount,
+          treasuryFeePaid: ch.splits.osTreasury.amount,
+          principalNetPaid: ch.splits.principal.amount,
+          treasuryRecipient: ch.splits.osTreasury.to,
+          principalRecipient: ch.splits.principal.to,
+          txHash: validTx,
+        }),
+      });
+      assert.equal(ok.response.status, 200);
+      assert.equal((await ok.response.json()).result, 42);
+    } finally {
+      gw.close();
+    }
+
+    // 3. Fresh PrincipalMerchantRail opening same SQLite DB rejects replay EVEN WITH mutated amount/fee/url!
+    const freshRail = new PrincipalMerchantRail({
+      principalAddress: ACCT,
+      osTreasuryAddress: CANONICAL_OS_TREASURY_4663,
+      replayDbPath: dbPath,
+    });
+    assert.throws(
+      () =>
+        freshRail.verifyAndRecordSettlement({
+          resourceUrl: "https://other.example/mutated-path",
+          paymentProof: {
+            resourceUrl: "https://other.example/mutated-path",
+            network: "eip155:4663",
+            asset: USDG,
+            amount: "999999",
+            treasuryFeePaid: "30000",
+            principalNetPaid: "969999",
+            treasuryRecipient: CANONICAL_OS_TREASURY_4663,
+            principalRecipient: ACCT,
+            txHash: validTx.toUpperCase(),
+          },
+        }),
+      /REPLAY_DETECTED/
+    );
+    freshRail.replayStore.close();
+  } finally {
+    try { fs.unlinkSync(dbPath); } catch {}
+  }
+});
+
+test("P0-4 regression: daemon requestPaidCompute encodes real 97/3 USDG + OSTreasuryRouter calldata and passes broadcast: true in live mode", async () => {
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+  const { CANONICAL_OS_TREASURY_4663 } = await import("../src/rails/x402-merchant.mjs");
+  const sentTxs = [];
+  const challenge = {
+    x402Version: 2,
+    network: "eip155:4663",
+    asset: USDG,
+    scheme: "exact-split-97-3",
+    resource: { url: "http://127.0.0.1:8402/v1/compute/jobs" },
+    amount: "20000",
+    splits: {
+      principal: { to: ACCT, amount: "19400", bps: 9700 },
+      osTreasury: { to: CANONICAL_OS_TREASURY_4663, amount: "600", bps: 300, bucket: 0 },
+    },
+  };
+  let callCount = 0;
+  const mockFetch = async () => {
+    callCount += 1;
+    if (callCount === 1) {
+      return {
+        status: 402,
+        ok: false,
+        headers: { get: (k) => (k.toLowerCase() === "payment-required" ? Buffer.from(JSON.stringify(challenge)).toString("base64url") : null) },
+        async json() { return { error: "PAYMENT_REQUIRED", challenge }; },
+      };
+    }
+    return {
+      status: 200,
+      ok: true,
+      headers: { get: (k) => (k.toLowerCase() === "payment-response" ? Buffer.from(JSON.stringify({ settled: true, digest: "0x1" })).toString("base64url") : null) },
+      async json() { return { ok: true, result: 42 }; },
+    };
+  };
+
+  const daemon = createBrowserDaemon({
+    executionMode: "live",
+    sovereignAccountAddress: ACCT,
+    rpcUrl: "https://mock.invalid",
+    fetchFn: mockFetch,
+  });
+  try {
+    const res = await daemon.requestPaidCompute({
+      url: "http://127.0.0.1:8402/v1/compute/jobs",
+      body: { code: "() => 42" },
+      maxUsdg6: "20000",
+      fetchFn: mockFetch,
+      submitFn: async (_record, txMeta) => {
+        sentTxs.push(txMeta);
+        return "0x" + String(sentTxs.length).padStart(64, "0");
+      },
+    });
+    assert.equal(res.response.status, 200);
+    assert.equal(sentTxs.length, 3, "Expected USDG.transfer + USDG.approve + OSTreasuryRouter.depositUsdgRevenue");
+    assert.ok(sentTxs[0].data.startsWith("0xa9059cbb"), "Merchant tx must encode ERC20 transfer()");
+    assert.ok(sentTxs[1].data.startsWith("0x095ea7b3"), "Fee approve tx must encode ERC20 approve()");
+    assert.ok(sentTxs[2].data.startsWith("0x767d9568"), "Treasury tx must encode depositUsdgRevenue()");
+    assert.equal(sentTxs[2].target.toLowerCase(), CANONICAL_OS_TREASURY_4663.toLowerCase());
+    assert.equal(sentTxs[0].broadcast, true);
+    assert.equal(sentTxs[1].broadcast, true);
+    assert.equal(sentTxs[2].broadcast, true);
+  } finally {
+    daemon.shutdown?.();
+  }
 });
 
 

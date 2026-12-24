@@ -343,7 +343,7 @@ export function createBrowserDaemon({
     }
     let txHash = null;
     if (typeof submitFn === "function") {
-      txHash = await submitFn(reservation.record);
+      txHash = await submitFn(reservation.record, { target, data, value, broadcast });
     } else if (mode === "live") {
       const resp = await callSignerWorker({
         type: "sign_and_send",
@@ -391,7 +391,7 @@ export function createBrowserDaemon({
       return { ok: false, stage: resp.result?.stage || "WORKER_ERROR", violations: resp.result?.violations || [resp.error || "UNKNOWN"] };
     }
     const state = canary.registerCandidate(id, resp.result.codeHash);
-    return { ok: true, stage: "PASSED", codeHash: resp.result.codeHash, canaryState: state };
+    return { ok: true, stage: "PASSED", codeHash: resp.result.codeHash, canaryState: state, results: resp.result.results };
   }
 
   async function auditTrybotEnv() {
@@ -501,19 +501,61 @@ export function createBrowserDaemon({
     maxUsdg6,
     preflightCheck = null,
     buildProofFn = null,
-    broadcast = false,
+    broadcast = mode === "live",
     fetchFn: customFetch = fetchFn,
+    submitFn = null,
   } = {}) {
+    const padAddr = (a) => String(a || "").toLowerCase().replace(/^0x/, "").padStart(64, "0");
+    const padUint = (v) => BigInt(v || "0").toString(16).padStart(64, "0");
+    const buildSettlementPlan = (challenge) => {
+      if (!challenge || String(challenge.asset || "").toLowerCase() !== "0x5fc5360d0400a0fd4f2af552add042d716f1d168") {
+        throw new Error("UNSUPPORTED_X402_ASSET");
+      }
+      const treasuryTo = String(challenge.splits?.osTreasury?.to || "");
+      if (treasuryTo.toLowerCase() !== CANONICAL_OS_TREASURY_4663.toLowerCase()) {
+        throw new Error("UNTRUSTED_OS_TREASURY_ADDRESS");
+      }
+      const merchantTo = String(challenge.splits?.principal?.to || "");
+      const principalAmount = BigInt(challenge.splits?.principal?.amount || "0");
+      const feeAmount = BigInt(challenge.splits?.osTreasury?.amount || "0");
+      const bucket = Number(challenge.splits?.osTreasury?.bucket ?? 0);
+      return {
+        merchantTx: {
+          target: challenge.asset,
+          data: `0xa9059cbb${padAddr(merchantTo)}${padUint(principalAmount)}`, // USDG.transfer(merchant, 97%)
+          value: "0",
+        },
+        approveFeeTx: {
+          target: challenge.asset,
+          data: `0x095ea7b3${padAddr(treasuryTo)}${padUint(feeAmount)}`, // USDG.approve(osTreasury, 3%)
+          value: "0",
+        },
+        treasuryTx: {
+          target: treasuryTo,
+          data: `0x767d9568${padUint(feeAmount)}${padUint(bucket)}`, // OSTreasuryRouter.depositUsdgRevenue(feeAmount, 0)
+          value: "0",
+        },
+      };
+    };
+
     if (mode !== "live") {
       const quoted = await callX402Compute({ url, body, maxUsdg6, expectedChainId: cfg.mainnet.chainId, fetchFn: customFetch });
+      let unsignedSettlement = null;
+      if (quoted.challenge) {
+        try {
+          unsignedSettlement = buildSettlementPlan(quoted.challenge);
+        } catch {}
+      }
       return {
         paid: false,
         mode: "read-only",
         error: quoted.challenge ? "READ_ONLY_DAEMON" : null,
         status: quoted.response.status,
         challenge: quoted.challenge,
+        unsignedSettlement,
       };
     }
+
     const res = await callX402Compute({
       url,
       body,
@@ -524,16 +566,38 @@ export function createBrowserDaemon({
         if (typeof preflightCheck === "function") {
           await preflightCheck(challenge);
         }
-        const txDispatch = await dispatchSpotTx({
-          idempotencyKey: `x402-compute-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-          account: sovereignAccountAddress || "0x0000000000000000000000000000000000000000",
-          target: challenge.asset,
-          data: "0x",
+        const plan = buildSettlementPlan(challenge);
+        const nonceTag = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const account = sovereignAccountAddress || "0x0000000000000000000000000000000000000000";
+        const merchantDispatch = await dispatchSpotTx({
+          idempotencyKey: `x402-merchant-${nonceTag}`,
+          account,
+          target: plan.merchantTx.target,
+          data: plan.merchantTx.data,
           value: "0",
           broadcast,
+          submitFn,
+        });
+        await dispatchSpotTx({
+          idempotencyKey: `x402-approve-fee-${nonceTag}`,
+          account,
+          target: plan.approveFeeTx.target,
+          data: plan.approveFeeTx.data,
+          value: "0",
+          broadcast,
+          submitFn,
+        });
+        const treasuryDispatch = await dispatchSpotTx({
+          idempotencyKey: `x402-treasury-fee-${nonceTag}`,
+          account,
+          target: plan.treasuryTx.target,
+          data: plan.treasuryTx.data,
+          value: "0",
+          broadcast,
+          submitFn,
         });
         if (typeof buildProofFn === "function") {
-          return buildProofFn(challenge, txDispatch.record);
+          return buildProofFn(challenge, merchantDispatch.record, treasuryDispatch.record, plan);
         }
         return {
           resourceUrl: challenge.resource.url,
@@ -544,8 +608,9 @@ export function createBrowserDaemon({
           principalNetPaid: challenge.splits.principal.amount,
           treasuryRecipient: challenge.splits.osTreasury.to,
           principalRecipient: challenge.splits.principal.to,
-          txHash: txDispatch.record.tx_hash,
-          authorizationNonce: `compute-${txDispatch.record.nonce}-${Date.now()}`,
+          txHash: merchantDispatch.record.tx_hash,
+          treasuryTxHash: treasuryDispatch.record.tx_hash,
+          authorizationNonce: `compute-${merchantDispatch.record.nonce}-${Date.now()}`,
         };
       },
     });

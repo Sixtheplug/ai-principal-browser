@@ -9,9 +9,9 @@ for (const k of Object.keys(process.env)) {
   }
 }
 
-const trybot = new AutonomousTrybot({ timeoutMs: 250 });
+const trybot = new AutonomousTrybot({ timeoutMs: 2_000 });
 
-process.on("message", (msg) => {
+process.on("message", async (msg) => {
   if (!msg || typeof msg !== "object") return;
   const { id, type } = msg;
   try {
@@ -33,7 +33,7 @@ process.on("message", (msg) => {
             ? (out) => JSON.stringify(out) === JSON.stringify(fx.expectEqual)
             : (out) => out !== undefined,
       }));
-      const result = trybot.replay({
+      const result = await trybot.replay({
         source,
         fixtures: builtFixtures,
         driverImpl,

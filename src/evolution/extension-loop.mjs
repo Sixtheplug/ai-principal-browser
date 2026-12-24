@@ -1,86 +1,72 @@
-import vm from "node:vm";
 import { createHash } from "node:crypto";
 import { CONSTITUTIONAL_INVARIANTS } from "../rails/extension-sdk.mjs";
-
-const BANNED_PATTERNS = [
-  [/\beval\s*\(/, "BANNED_EVAL"],
-  [/\bnew\s+Function\b/, "BANNED_FUNCTION_CTOR"],
-  [/child_process/, "BANNED_CHILD_PROCESS"],
-  [/node:fs|from\s+["']fs["']|require\s*\(\s*["']fs["']/, "BANNED_FS"],
-  [/process\.env/, "BANNED_PROCESS_ENV"],
-  [/\bimport\s*\(/, "BANNED_DYNAMIC_IMPORT"],
-  [/\brequire\s*\(/, "BANNED_REQUIRE"],
-  [/PRINCIPAL_SEED_HEX|privateKey/i, "BANNED_KEY_ACCESS"],
-  [/__proto__|constructor\.constructor/, "BANNED_PROTOTYPE_ESCAPE"],
-];
+import { runInIsolatedSandbox } from "../security/isolated-sandbox.mjs";
 
 /**
- * AutonomousTrybot: static security scan + frozen V8 node:vm deterministic replay.
+ * AutonomousTrybot: executes every fixture inside a QuickJS WASM isolate spawned
+ * in a dedicated `env: {}` subprocess with strict memory/stack limits and hard
+ * wall-clock SIGKILL timeout (no node:vm, no regex blocklist as a security boundary).
  */
 export class AutonomousTrybot {
-  constructor({ timeoutMs = 250 } = {}) {
+  constructor({ timeoutMs = 2_000 } = {}) {
     this.timeoutMs = Number(timeoutMs);
   }
 
-  staticScan(source) {
-    if (typeof source !== "string" || source.trim().length === 0) {
-      return { ok: false, violations: ["EMPTY_SOURCE"] };
-    }
-    const violations = [];
-    for (const [regex, code] of BANNED_PATTERNS) {
-      if (regex.test(source)) violations.push(code);
-    }
-    return { ok: violations.length === 0, violations };
-  }
-
-  replay({
+  async replay({
     source,
     fixtures = [],
     driverImpl = null,
     commitOrArtifactDigest = null,
     timestamp = null,
   }) {
-    const scan = this.staticScan(source);
-    if (!scan.ok) {
-      return { ok: false, stage: "STATIC_SCAN", violations: scan.violations, results: [] };
-    }
-
-    const context = vm.createContext(
-      Object.freeze({
-        Object: undefined,
-        Math,
-        JSON,
-        Number,
-        String,
-        Boolean,
-        Array,
-        CONSTITUTIONAL_INVARIANTS,
-      }),
-      { codeGeneration: { strings: false, wasm: false } }
-    );
-
-    const script = new vm.Script(`"use strict"; (${source})`, { filename: "trybot-extension.js" });
-    let fn;
-    try {
-      fn = script.runInContext(context, { timeout: this.timeoutMs });
-    } catch (err) {
-      return { ok: false, stage: "COMPILE", violations: [err.message], results: [] };
-    }
-    if (typeof fn !== "function") {
-      return { ok: false, stage: "COMPILE", violations: ["EXPORT_MUST_BE_FUNCTION"], results: [] };
+    if (typeof source !== "string" || source.trim().length === 0) {
+      return { ok: false, stage: "STATIC_SCAN", violations: ["EMPTY_SOURCE"], results: [] };
     }
 
     const results = [];
     for (const fx of fixtures) {
       try {
-        const output = fn(fx.input);
+        const output = await runInIsolatedSandbox({
+          code: source,
+          input: fx.input ?? null,
+          globals: { CONSTITUTIONAL_INVARIANTS },
+          timeoutMs: this.timeoutMs,
+        });
         const passed = fx.assertFn ? Boolean(fx.assertFn(output)) : output !== undefined;
         results.push({ name: fx.name || "fixture", ok: passed, output });
         if (!passed) {
-          return { ok: false, stage: "REPLAY_ASSERT", violations: [`FIXTURE_FAILED:${fx.name || "fixture"}`], results };
+          return {
+            ok: false,
+            stage: "REPLAY_ASSERT",
+            violations: [`FIXTURE_FAILED:${fx.name || "fixture"}`],
+            results,
+          };
         }
       } catch (err) {
-        return { ok: false, stage: "REPLAY_RUNTIME", violations: [err.message], results };
+        return {
+          ok: false,
+          stage: "ISOLATED_SANDBOX",
+          violations: [err?.message || String(err)],
+          results,
+        };
+      }
+    }
+
+    // If no fixtures were supplied, still execute a smoke compile check inside the isolate.
+    if (fixtures.length === 0) {
+      try {
+        await runInIsolatedSandbox({
+          code: `() => { const __compiled = (${source}); if (typeof __compiled !== "function") throw new Error("EXPORT_MUST_BE_FUNCTION"); return true; }`,
+          input: null,
+          timeoutMs: this.timeoutMs,
+        });
+      } catch (err) {
+        return {
+          ok: false,
+          stage: "ISOLATED_SANDBOX",
+          violations: [err?.message || String(err)],
+          results,
+        };
       }
     }
 

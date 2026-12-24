@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { X402ReplayStore } from "./x402-replay-store.mjs";
 
 export const MAINTENANCE_FEE_BPS = 300n;
 export const BPS_DENOM = 10_000n;
@@ -16,7 +17,8 @@ export function computeCeilMaintenanceFee(amountUnits) {
 
 /**
  * PrincipalMerchantRail (x402 v2): turns any AI Principal into a sovereign merchant
- * selling real-world APIs, research, or digital products with an immutable 97/3 split.
+ * selling real-world APIs, research, or digital products with an immutable 97/3 split
+ * and persistent SQLite txHash replay protection.
  */
 export class PrincipalMerchantRail {
   constructor({
@@ -25,6 +27,8 @@ export class PrincipalMerchantRail {
     assetAddress = CANONICAL_USDG_4663,
     chainId = 4663,
     baseResourceOrigin = null,
+    replayDbPath = process.env.X402_REPLAY_DB_PATH || ":memory:",
+    replayStore = null,
   } = {}) {
     if (!principalAddress || !/^0x[0-9a-fA-F]{40}$/.test(principalAddress)) {
       throw new Error("INVALID_PRINCIPAL_ADDRESS");
@@ -34,7 +38,7 @@ export class PrincipalMerchantRail {
     this.assetAddress = assetAddress;
     this.chainId = Number(chainId);
     this.baseResourceOrigin = baseResourceOrigin;
-    this.settledDigests = new Set();
+    this.replayStore = replayStore || new X402ReplayStore({ dbPath: replayDbPath });
     this.totalGrossUnits = 0n;
     this.totalPrincipalNetUnits = 0n;
     this.totalTreasuryFeeUnits = 0n;
@@ -109,13 +113,28 @@ export class PrincipalMerchantRail {
       throw new Error("PRINCIPAL_RECIPIENT_MISMATCH");
     }
 
-    const digest = createHash("sha256")
-      .update(`${paymentProof.txHash || paymentProof.authorizationNonce}|${url.toString()}|${gross}|${paidFee}`)
-      .digest("hex");
-    if (this.settledDigests.has(digest)) {
-      throw new Error("REPLAY_DETECTED");
+    // Key replay protection STRICTLY on normalized txHash (plus optional treasuryTxHash),
+    // never on txHash|url|gross|paidFee, so mutating amounts/URLs can never reuse a consumed txHash.
+    const replayKeys = [];
+    if (paymentProof.txHash) {
+      replayKeys.push(String(paymentProof.txHash).toLowerCase());
+      if (paymentProof.treasuryTxHash) {
+        replayKeys.push(String(paymentProof.treasuryTxHash).toLowerCase());
+      }
+    } else if (paymentProof.authorizationNonce) {
+      replayKeys.push(`nonce:${String(paymentProof.authorizationNonce).toLowerCase()}`);
+    } else {
+      throw new Error("MISSING_TX_HASH_OR_NONCE");
     }
-    this.settledDigests.add(digest);
+
+    this.replayStore.consumeAtomic(replayKeys, {
+      resourceUrl: url.toString(),
+      grossUsdg6: gross.toString(),
+    });
+
+    const digest = createHash("sha256")
+      .update(replayKeys.sort().join("|"))
+      .digest("hex");
 
     this.totalGrossUnits += gross;
     this.totalPrincipalNetUnits += paidNet;

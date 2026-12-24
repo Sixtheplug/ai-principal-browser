@@ -14,7 +14,8 @@
     "gateway:compute": "node scripts/run-compute-gateway.mjs"
   },
   "dependencies": {
-    "ethers": "6.17.0"
+    "ethers": "6.17.0",
+    "quickjs-emscripten": "^0.32.0"
   },
   "devDependencies": {
     "@ethereumjs/block": "10.2.0",
