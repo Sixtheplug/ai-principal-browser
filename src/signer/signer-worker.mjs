@@ -13,29 +13,29 @@ const DEFAULT_FALLBACK_GAS_LIMIT = 250_000n;
 const DEFAULT_FALLBACK_MAX_FEE = 30_000_000n;
 const ERC20_TRANSFER_SELECTOR = "0xa9059cbb";
 
-// Canonical Robinhood Chain (4663) v3.0.0 contracts + USDG/WETH
+// Canonical Robinhood Chain (4663) v3.1.0 contracts + USDG/WETH
 const CANONICAL_ALLOWED_TARGETS = new Set(
   [
     "0x5fc5360d0400a0fd4f2af552add042d716f1d168", // USDG
     "0x0bd7d308f8e1639fab988df18a8011f41eacad73", // WETH
-    "0xfc20db0c84dea3681409f80198633d5241338923", // NotarizedRegistry
-    "0x7adc3340b0e60718ff5efcf94887623f63c33357", // OSTreasuryRouter
-    "0x32a0f6f5600b3b07ca7ba26bb82bb70b456281aa", // ERC8004IdentityRegistry
-    "0xc3bcaf36a419d80173d311bd7b8eccda7beb0b6a", // ERC8004ReputationRegistry
-    "0xab845cd967214dba216250367219a679a50b6d7a", // ERC8004ValidationRegistry
-    "0x14ec62b9386aebbcb4ec058770df49fc99aee46a", // TEEAttestationValidator
-    "0xffec7c3361e0975785616aaa0833b7a3afa0a1b5", // PrincipalAccountFactory
-    "0x61ad3fd6f593f9df987fda7e110e20d952475cf8", // PrincipalEvolutionGovernor
-    "0x51343e5ce16020fa380f14be9ac27c1fdf1e7139", // DriverPackageStore
-    "0x849a2a36dca19be241bc3b980dee10b7a83c2d6e", // PrincipalCreditBus
-    "0xd05dc4715603e99acf5b27cfb9593aac6e782d80", // PrincipalOSBondingCurve
-    "0x71d5aea1f61275cd066ace2741ff4342b933f5a5", // PrincipalOSToken
-    "0x7e709eb68c3226cdda18d83b4853a11751f23032", // PrincipalRiskKernel
-    "0xa3e1dec7ccca2bd04c2a904d297770d8def8b93c", // PrincipalBrowserPolicyModule
-    "0x225109ed78b575dfe5daf1bcc0f450391069ea84", // UniswapStockSwapDriver
-    "0x5210cd17aff62a5aa2d82cb62cad2175812ce0de", // LighterHedgeDriver
-    "0x2050987cf32e811403dacd8266d7005020f3e778", // SubAgentEscrowDriver
-    "0xa394dac58ceefabd5fe36a52eab15aae6cb137bb", // MorphoYieldDriver
+    "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry
+    "0x18a0a42e554877602606c981f466e72919f1b072", // OSTreasuryRouter
+    "0x29c2d5d592288ac73284e191a1396606ad1dd9a8", // ERC8004IdentityRegistry
+    "0x1093270090fe80660ef64cf56742f1913a582ae4", // ERC8004ReputationRegistry
+    "0x032276a8d8904ed1a7b6c90c87558cc362064f2c", // ERC8004ValidationRegistry
+    "0x95121415da93a36d619ee0d9b88032176d8711bb", // TEEAttestationValidator
+    "0xe9e1955c822b847424af29771982f55715a93c6b", // PrincipalAccountFactory
+    "0xdff1b887181f516e4994464b3397daf7f730d989", // PrincipalEvolutionGovernor
+    "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8", // DriverPackageStore
+    "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce", // PrincipalCreditBus
+    "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f", // PrincipalOSBondingCurve
+    "0x5923627786724b216080cd7946b1c7fec7908e4f", // PrincipalOSToken
+    "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel
+    "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule
+    "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
+    "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1", // LighterHedgeDriver
+    "0xe8bacff5f7d4f6dea502629363184023966b057f", // SubAgentEscrowDriver
+    "0x250baacc9ea93fe166a00970e87bf05373214378", // MorphoYieldDriver
   ].map((a) => a.toLowerCase())
 );
 

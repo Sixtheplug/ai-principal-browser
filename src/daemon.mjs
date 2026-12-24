@@ -25,7 +25,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
 const SIGNER_WORKER_PATH = path.join(__dirname, "signer", "signer-worker.mjs");
 const SECRET_ENV_PATTERN = /(KEY|SECRET|TOKEN|SIGNER|SCHNORR|MNEMONIC|SEED|PASSWORD|CREDENTIAL|AUTH)/i;
-const DEFAULT_MERCHANT_PRINCIPAL = "0x61AD3fd6f593f9DF987FdA7E110E20D952475Cf8";
+const DEFAULT_MERCHANT_PRINCIPAL = "0xdff1b887181f516e4994464b3397DAf7F730D989";
 
 export function buildStrippedWorkerEnv(sourceEnv = process.env) {
   const clean = {};
@@ -684,7 +684,7 @@ export function createBrowserDaemon({
     let resolvedAgentId = agentId;
     if ((!resolvedAgentId || Number(resolvedAgentId) < 1) && sovereignAccountAddress && /^0x[0-9a-fA-F]{40}$/.test(sovereignAccountAddress)) {
       try {
-        const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0x32A0F6F5600B3B07cA7Ba26Bb82bb70b456281aa";
+        const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0x29C2D5d592288ac73284e191A1396606AD1dD9A8";
         const addrArg = sovereignAccountAddress.toLowerCase().replace(/^0x/, "").padStart(64, "0");
         const idRes = await fetchFn(targetRpc, {
           method: "POST",

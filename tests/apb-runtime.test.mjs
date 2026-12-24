@@ -16,7 +16,7 @@ import { ExtensionRegistry, CONSTITUTIONAL_INVARIANTS } from "../src/rails/exten
 import { AutonomousTrybot, AutonomousCanaryController } from "../src/evolution/extension-loop.mjs";
 
 const ACCT = "0x1111111111111111111111111111111111111111";
-const TREASURY = "0x7ADc3340B0e60718ff5EfcF94887623f63c33357";
+const TREASURY = "0x18A0a42E554877602606c981F466E72919F1B072";
 const USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 
 test("PrincipalLedger enforces atomic nonces, idempotency, stale-RPC protection, and watchdog self-cancel", () => {
@@ -540,8 +540,8 @@ test("daemon integration: submitLighterOrder blocks in read-only, enforces 600 q
 });
 
 test("daemon integration: local /api/telemetry includes non-zero POS balance in assetBalances and navUsd", async () => {
-  const POS = "0x71d5aea1f61275cd066ace2741ff4342b933f5a5";
-  const CURVE = "0xd05dc4715603e99acf5b27cfb9593aac6e782d80";
+  const POS = "0x5923627786724b216080cd7946b1c7fec7908e4f";
+  const CURVE = "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f";
   const mockFetch = async (_url, opts) => {
     const req = JSON.parse(opts.body);
     let result = "0x0";
@@ -610,7 +610,7 @@ test("daemon integration: syncPrincipalTelemetry returns unsigned calldata in re
     assert.equal(res.dispatched, false);
     assert.equal(res.mode, "read-only");
     assert.equal(res.unsignedTx.selector, "0x7ad4bdd3");
-    assert.equal(res.unsignedTx.to, "0x61AD3fd6f593f9DF987FdA7E110E20D952475Cf8");
+    assert.equal(res.unsignedTx.to, "0xdff1b887181f516e4994464b3397DAf7F730D989");
     assert.equal(res.unsignedTx.unsigned, true);
     assert.equal(res.unsignedTx.data.length, 2 + 8 + 64 * 3);
   } finally {
@@ -1528,7 +1528,7 @@ test("Wave B P1-4: SQLite canary persistence, signed trybotReceipt + bounty payl
   assert.equal(replayRes.ok, true);
   assert.equal(verifyMessage(replayRes.trybotReceipt.receiptDigest, replayRes.trybotReceipt.signature), w.address);
 
-  const escrowPayload = buildBountySubmissionPayload(replayRes.trybotReceipt, 7, { targetContract: "0x2050987CF32E811403daCd8266D7005020F3E778" });
+  const escrowPayload = buildBountySubmissionPayload(replayRes.trybotReceipt, 7, { targetContract: "0xe8BacFf5f7d4f6dEa502629363184023966B057f" });
   assert.equal(escrowPayload.selector, "0x46ffbd65");
   assert.ok(escrowPayload.data.startsWith("0x46ffbd65"));
 
@@ -1580,7 +1580,7 @@ test("Wave B P2-3: hardened perception catches zero-width/bidi + base64 injectio
     assert.equal(dt2.verifyChain().valid, true);
     assert.equal(dt2.verifyChain().count, 1);
     assert.equal(dt2.verifyChain().rootHash, root1);
-    const anchorTx = dt2.buildCommitAuditRootPayload("0x7e709eB68c3226CDDa18d83b4853A11751F23032");
+    const anchorTx = dt2.buildCommitAuditRootPayload("0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad");
     assert.equal(anchorTx.selector, "0x9cae27d2");
     assert.equal(anchorTx.rootHash, root1);
     dt2.close();
