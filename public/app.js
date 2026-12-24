@@ -10,6 +10,13 @@ function fmtUsd(n) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(Number(n || 0));
 }
 
+function fmtPrice(n) {
+  const num = Number(n || 0);
+  if (num <= 0) return "—";
+  if (num < 0.01) return `$${num.toPrecision(6).replace(/\.?0+$/, "")}`;
+  return fmtUsd(num);
+}
+
 function shortHash(h) {
   const s = String(h || "");
   return s.length > 16 ? `${s.slice(0, 10)}…${s.slice(-6)}` : s;
@@ -52,18 +59,15 @@ async function refresh() {
 
   const bs = data.balanceSheet || {};
   const ab = bs.assetBalances || {};
+  const ethVal = Number(bs.ethValueUsd || 0);
+  const ethUnit = Number(bs.ethGasReserveEth || 0) > 0 ? ethVal / Number(bs.ethGasReserveEth) : Number(bs.ethPriceUsd || 0);
   const rows = [];
   if (Number(bs.ethGasReserveEth || 0) > 0) {
-    const ethVal = Number(bs.ethValueUsd || 0);
-    const ethUnit = Number(bs.ethGasReserveEth) > 0 ? ethVal / Number(bs.ethGasReserveEth) : 0;
     rows.push({ symbol: "ETH", balance: bs.ethGasReserveEth, priceUsd: ethUnit, valueUsd: ethVal, badge: "GAS" });
   }
-  if (ab.USDG && Number(ab.USDG.balance || 0) > 0) {
-    const usdgVal = Number(bs.stablecoinReserveUsd ?? ab.USDG.balance);
-    rows.push({ symbol: "USDG", balance: ab.USDG.balance, priceUsd: 1.0, valueUsd: usdgVal, badge: "STABLE" });
-  } else if (Number(bs.stablecoinReserveUsd || 0) > 0) {
-    rows.push({ symbol: "USDG", balance: bs.stablecoinReserveUsd, priceUsd: 1.0, valueUsd: bs.stablecoinReserveUsd, badge: "STABLE" });
-  }
+  const usdgBal = ab.USDG ? Number(ab.USDG.balance || 0) : Number(bs.stablecoinReserveUsd || 0);
+  const usdgVal = Number(bs.stablecoinReserveUsd ?? usdgBal);
+  rows.push({ symbol: "USDG", balance: ab.USDG?.balance ?? String(usdgBal), priceUsd: 1.0, valueUsd: usdgVal, badge: "STABLE" });
   if (ab.POS && Number(ab.POS.balance || 0) > 0) {
     rows.push({
       symbol: "POS",
@@ -74,7 +78,10 @@ async function refresh() {
     });
   }
   if (ab.WETH && Number(ab.WETH.balance || 0) > 0) {
-    rows.push({ symbol: "WETH", balance: ab.WETH.balance, priceUsd: 0, valueUsd: 0, badge: "WRAPPER" });
+    const wethBal = Number(ab.WETH.balance || 0);
+    const wethPrice = Number(ab.WETH.priceUsd || ethUnit || 0);
+    const wethVal = Number(ab.WETH.valueUsd ?? wethBal * wethPrice);
+    rows.push({ symbol: "WETH", balance: ab.WETH.balance, priceUsd: wethPrice, valueUsd: wethVal, badge: "WRAPPER" });
   }
   for (const p of bs.stockPositions || []) {
     const val = Number(p.valueUsd ?? Number(p.tokenBalance || 0) * Number(p.underlyingPriceUsd || 0));
@@ -95,7 +102,7 @@ async function refresh() {
       <tr>
         <td class="mono">${esc(r.symbol)}</td>
         <td class="mono">${esc(r.balance)}</td>
-        <td class="mono">${r.priceUsd > 0 ? fmtUsd(r.priceUsd) : "—"}</td>
+        <td class="mono">${fmtPrice(r.priceUsd)}</td>
         <td class="mono">${fmtUsd(r.valueUsd)}</td>
         <td><span class="badge ${String(r.badge).includes("PAUSED") ? "" : "badge-gold"}">${esc(r.badge)}</span></td>
       </tr>`

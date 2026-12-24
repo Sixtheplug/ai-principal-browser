@@ -1,3 +1,5 @@
+import { CANONICAL_USDG_4663, CANONICAL_OS_TREASURY_4663 } from "./x402-merchant.mjs";
+
 export function decodeX402Header(headerValue) {
   if (!headerValue || typeof headerValue !== "string") return null;
   try {
@@ -24,6 +26,8 @@ export async function callX402Compute({
   payFn,
   maxUsdg6,
   expectedChainId = 4663,
+  expectedAsset = CANONICAL_USDG_4663,
+  expectedOsTreasury = CANONICAL_OS_TREASURY_4663,
   fetchFn = fetch,
   headers = {},
 } = {}) {
@@ -52,6 +56,21 @@ export async function callX402Compute({
   const network = String(challenge.network || "");
   if (network !== `eip155:${expectedChainId}`) {
     throw new Error(`CHAIN_ID_MISMATCH: expected eip155:${expectedChainId}, got ${network}`);
+  }
+
+  const challengeAsset = String(challenge.asset || "").toLowerCase();
+  if (challengeAsset !== String(expectedAsset).toLowerCase()) {
+    throw new Error(`INVALID_X402_CHALLENGE: unexpected asset ${challenge.asset}`);
+  }
+
+  const challengeResourceUrl = String(challenge.resource?.url || "");
+  if (challengeResourceUrl !== String(url)) {
+    throw new Error(`INVALID_X402_CHALLENGE: resource.url mismatch (${challengeResourceUrl} !== ${url})`);
+  }
+
+  const challengeTreasury = String(challenge.splits?.osTreasury?.to || "").toLowerCase();
+  if (challengeTreasury !== String(expectedOsTreasury).toLowerCase()) {
+    throw new Error(`INVALID_X402_CHALLENGE: unexpected osTreasury ${challenge.splits?.osTreasury?.to}`);
   }
 
   const amount = BigInt(challenge.amount || "0");

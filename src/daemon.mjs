@@ -199,6 +199,36 @@ export function createBrowserDaemon({
     return resp;
   }
 
+  async function pollSpotInclusion(txHash, timeoutMs = 12_000, intervalMs = 500) {
+    if (!txHash || typeof txHash !== "string") return null;
+    const deadline = Date.now() + Number(timeoutMs);
+    while (Date.now() <= deadline) {
+      try {
+        const res = await fetchFn(targetRpc, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "eth_getTransactionReceipt",
+            params: [txHash],
+          }),
+        });
+        if (res.ok) {
+          const body = await res.json();
+          if (body?.result) {
+            return { ...body.result, hash: body.result.transactionHash || txHash };
+          }
+        }
+      } catch {
+        // retry until timeout
+      }
+      if (Date.now() + intervalMs > deadline) break;
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
+    return null;
+  }
+
   let resolver = new CounterpartyResolver();
   let firewall = new PreFlightFirewall({ counterpartyResolver: resolver });
   let router = new UnifiedExecutionRouter({
@@ -209,11 +239,11 @@ export function createBrowserDaemon({
       if (mode !== "live") {
         throw new Error("READ_ONLY_DAEMON: broadcast disabled");
       }
-      const resp = await callSignerWorker({ type: "sign_and_send", rpcUrl: targetRpc, tx, broadcast: true });
+      const resp = await callSignerWorker({ type: "sign_and_send", rpcUrl: targetRpc, tx: tx?.intent || tx, broadcast: true });
       if (!resp.ok) throw new Error(resp.error || "SIGNER_WORKER_ERROR");
-      return resp.txHash;
+      return { hash: resp.txHash, ...resp };
     },
-    waitSpotInclusion: async () => null,
+    waitSpotInclusion: (txHash, timeoutMs) => pollSpotInclusion(txHash, timeoutMs),
     submitLighterOrder: async (params) => submitLighterOrder(params),
     signSpotFn: async (tx) => {
       if (mode !== "live") {
@@ -227,7 +257,12 @@ export function createBrowserDaemon({
       if (mode !== "live") {
         throw new Error("READ_ONLY_DAEMON: signing disabled");
       }
-      const resp = await callSignerWorker({ type: "sign_message", message: JSON.stringify(payload) });
+      const resp = await callSignerWorker({
+        type: "submit_lighter_order",
+        signingChainId: Number(payload?.signingChainId ?? cfg.lighterRh.signingChainId),
+        order: payload || {},
+        broadcast: false,
+      });
       if (!resp.ok) throw new Error(resp.error || "SIGNER_WORKER_ERROR");
       return resp.signature;
     },
@@ -646,16 +681,44 @@ export function createBrowserDaemon({
       });
       lastBalanceSheetAtMs = Date.now();
     }
+    let resolvedAgentId = agentId;
+    if ((!resolvedAgentId || Number(resolvedAgentId) < 1) && sovereignAccountAddress && /^0x[0-9a-fA-F]{40}$/.test(sovereignAccountAddress)) {
+      try {
+        const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0x32A0F6F5600B3B07cA7Ba26Bb82bb70b456281aa";
+        const addrArg = sovereignAccountAddress.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+        const idRes = await fetchFn(targetRpc, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "eth_call",
+            params: [{ to: identityAddr, data: `0xe9c9ec73${addrArg}` }, "latest"],
+          }),
+        });
+        if (idRes.ok) {
+          const idBody = await idRes.json();
+          if (idBody?.result && idBody.result !== "0x") {
+            const parsedId = Number(BigInt(idBody.result));
+            if (Number.isInteger(parsedId) && parsedId >= 1) {
+              resolvedAgentId = parsedId;
+            }
+          }
+        }
+      } catch {
+        // leave unbound on RPC error
+      }
+    }
     let governorTelemetry = null;
-    if (agentId && Number.isInteger(Number(agentId)) && Number(agentId) >= 1) {
-      const onchain = await readGovernorTelemetryState({ rpcUrl: targetRpc, agentId, fetchFn });
+    if (resolvedAgentId && Number.isInteger(Number(resolvedAgentId)) && Number(resolvedAgentId) >= 1) {
+      const onchain = await readGovernorTelemetryState({ rpcUrl: targetRpc, agentId: resolvedAgentId, fetchFn });
       const currentNavUsd18 = BigInt(Math.floor(Number(lastBalanceSheet.navUsd || 0) * 1e6)) * 10n ** 12n;
       const pendingSyncTx = buildSyncPrincipalTelemetryCalldata({
-        agentId,
+        agentId: resolvedAgentId,
         navUsd18: currentNavUsd18,
         solvencyEpochs: Math.max(1, Number(onchain?.activeSolvencyEpochs || 0)),
       });
-      governorTelemetry = { ...onchain, pendingSyncTx };
+      governorTelemetry = { ...onchain, agentId: resolvedAgentId, pendingSyncTx };
     }
     const live = lastLiveChain;
     return {
@@ -718,6 +781,16 @@ export function createBrowserDaemon({
     }
     try {
       ledger.close();
+    } catch {
+      // already closed
+    }
+    try {
+      devtools.close?.();
+    } catch {
+      // already closed
+    }
+    try {
+      canary.close?.();
     } catch {
       // already closed
     }

@@ -9,9 +9,122 @@ import {
 
 const DEFAULT_RPC_URL = "https://rpc.mainnet.chain.robinhood.com";
 const DEFAULT_CHAIN_ID = 4663;
+const DEFAULT_FALLBACK_GAS_LIMIT = 250_000n;
+const DEFAULT_FALLBACK_MAX_FEE = 30_000_000n;
+const ERC20_TRANSFER_SELECTOR = "0xa9059cbb";
+
+// Canonical Robinhood Chain (4663) v3.0.0 contracts + USDG/WETH
+const CANONICAL_ALLOWED_TARGETS = new Set(
+  [
+    "0x5fc5360d0400a0fd4f2af552add042d716f1d168", // USDG
+    "0x0bd7d308f8e1639fab988df18a8011f41eacad73", // WETH
+    "0xfc20db0c84dea3681409f80198633d5241338923", // NotarizedRegistry
+    "0x7adc3340b0e60718ff5efcf94887623f63c33357", // OSTreasuryRouter
+    "0x32a0f6f5600b3b07ca7ba26bb82bb70b456281aa", // ERC8004IdentityRegistry
+    "0xc3bcaf36a419d80173d311bd7b8eccda7beb0b6a", // ERC8004ReputationRegistry
+    "0xab845cd967214dba216250367219a679a50b6d7a", // ERC8004ValidationRegistry
+    "0x14ec62b9386aebbcb4ec058770df49fc99aee46a", // TEEAttestationValidator
+    "0xffec7c3361e0975785616aaa0833b7a3afa0a1b5", // PrincipalAccountFactory
+    "0x61ad3fd6f593f9df987fda7e110e20d952475cf8", // PrincipalEvolutionGovernor
+    "0x51343e5ce16020fa380f14be9ac27c1fdf1e7139", // DriverPackageStore
+    "0x849a2a36dca19be241bc3b980dee10b7a83c2d6e", // PrincipalCreditBus
+    "0xd05dc4715603e99acf5b27cfb9593aac6e782d80", // PrincipalOSBondingCurve
+    "0x71d5aea1f61275cd066ace2741ff4342b933f5a5", // PrincipalOSToken
+    "0x7e709eb68c3226cdda18d83b4853a11751f23032", // PrincipalRiskKernel
+    "0xa3e1dec7ccca2bd04c2a904d297770d8def8b93c", // PrincipalBrowserPolicyModule
+    "0x225109ed78b575dfe5daf1bcc0f450391069ea84", // UniswapStockSwapDriver
+    "0x5210cd17aff62a5aa2d82cb62cad2175812ce0de", // LighterHedgeDriver
+    "0x2050987cf32e811403dacd8266d7005020f3e778", // SubAgentEscrowDriver
+    "0xa394dac58ceefabd5fe36a52eab15aae6cb137bb", // MorphoYieldDriver
+  ].map((a) => a.toLowerCase())
+);
 
 let cachedWallet = null;
 let cachedLighterKey = null;
+
+// Per-chain nonce mutex & pending nonce tracker
+const chainLocks = new Map();
+const localPendingNonces = new Map();
+
+// Rolling Lighter nonce tracker keyed by `${chainId}:${accountIndex}:${apiKeyIndex}`
+const lighterNonces = new Map();
+
+function withChainLock(chainId, fn) {
+  const key = String(chainId);
+  const prev = chainLocks.get(key) || Promise.resolve();
+  let release;
+  const next = new Promise((resolve) => {
+    release = resolve;
+  });
+  chainLocks.set(key, prev.then(() => next));
+  return prev.then(async () => {
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  });
+}
+
+function getAllowedTargets() {
+  const extra = String(process.env.WORKER_ALLOWED_TARGETS || "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (extra.length === 0) return CANONICAL_ALLOWED_TARGETS;
+  return new Set([...CANONICAL_ALLOWED_TARGETS, ...extra]);
+}
+
+function enforceWorkerPolicy(tx) {
+  if (process.env.WORKER_DISABLE_POLICY === "1") return;
+  const to = String(tx?.to || "").trim().toLowerCase();
+  const data = String(tx?.data || "0x").trim().toLowerCase();
+  const value = tx?.value != null ? BigInt(tx.value) : 0n;
+  const maxValueWei = process.env.WORKER_MAX_VALUE_WEI
+    ? BigInt(process.env.WORKER_MAX_VALUE_WEI)
+    : 10n ** 18n; // 1 ETH default safety ceiling
+
+  if (value > maxValueWei) {
+    throw new Error(`WORKER_POLICY_DENIED: value ${value} exceeds WORKER_MAX_VALUE_WEI ${maxValueWei}`);
+  }
+  if (!to || !/^0x[0-9a-f]{40}$/.test(to)) {
+    throw new Error("WORKER_POLICY_DENIED: missing or invalid target address");
+  }
+  const allowed = getAllowedTargets();
+  const isCanonicalTarget = allowed.has(to);
+  const isUsdgTransfer = to === "0x5fc5360d0400a0fd4f2af552add042d716f1d168" && data.startsWith(ERC20_TRANSFER_SELECTOR);
+  if (!isCanonicalTarget && !isUsdgTransfer) {
+    throw new Error(`WORKER_POLICY_DENIED: target ${to} is not in canonical allowlist`);
+  }
+}
+
+async function resolveNextLighterNonce({ lighterApiUrl, signingChainId, accountIndex, apiKeyIndex, explicitNonce, broadcast }) {
+  const key = `${signingChainId}:${accountIndex}:${apiKeyIndex}`;
+  if (explicitNonce !== undefined && explicitNonce !== null) {
+    const n = Number(explicitNonce);
+    lighterNonces.set(key, Math.max(n + 1, lighterNonces.get(key) ?? n + 1));
+    return n;
+  }
+  if (broadcast !== false && lighterApiUrl) {
+    try {
+      const url = `${lighterApiUrl.replace(/\/+$/, "")}/api/v1/nextNonce?account_index=${accountIndex}&api_key_index=${apiKeyIndex}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const body = await res.json();
+        const remote = Number(body?.nonce);
+        if (Number.isInteger(remote) && remote >= 0) {
+          lighterNonces.set(key, remote + 1);
+          return remote;
+        }
+      }
+    } catch {
+      // fall back to local rolling nonce tracker
+    }
+  }
+  const current = lighterNonces.get(key) ?? 1;
+  lighterNonces.set(key, current + 1);
+  return current;
+}
 
 function derivePrivateKeyFromSeedHex(seedHex) {
   const clean = seedHex.startsWith("0x") ? seedHex.slice(2) : seedHex;
@@ -118,6 +231,21 @@ async function broadcastRawTx(rpcUrl, signedTx) {
   return body.result;
 }
 
+async function broadcastLighterTx(lighterApiUrl, txType, txInfo) {
+  const res = await fetch(`${lighterApiUrl.replace(/\/+$/, "")}/api/v1/sendTx`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      tx_type: txType,
+      tx_info: txInfo,
+    }),
+  });
+  if (!res.ok) {
+    throw new Error(`LIGHTER_HTTP_${res.status}`);
+  }
+  return res.json();
+}
+
 process.on("message", async (msg) => {
   if (!msg || msg.id === undefined) return;
   const { id, type } = msg;
@@ -138,39 +266,94 @@ process.on("message", async (msg) => {
     }
 
     if (type === "sign_and_send") {
+      enforceWorkerPolicy(msg.tx);
       const wallet = await loadWallet();
       const rpcUrl = msg.rpcUrl || process.env.ROBINHOOD_RPC_URL || DEFAULT_RPC_URL;
       const chainId = Number(msg.tx?.chainId ?? DEFAULT_CHAIN_ID);
-      const txReq = {
-        to: msg.tx?.to,
-        data: msg.tx?.data || "0x",
-        value: msg.tx?.value != null ? BigInt(msg.tx.value) : 0n,
-        nonce: msg.tx?.nonce != null ? Number(msg.tx.nonce) : undefined,
-        gasLimit: msg.tx?.gasLimit != null ? BigInt(msg.tx.gasLimit) : 250_000n,
-        maxPriorityFeePerGas:
-          msg.tx?.maxPriorityFeePerGas != null ? BigInt(msg.tx.maxPriorityFeePerGas) : 0n,
-        maxFeePerGas:
-          msg.tx?.maxFeePerGas != null ? BigInt(msg.tx.maxFeePerGas) : 30_000_000n,
-        chainId,
-        type: 2,
-      };
-      if (txReq.nonce === undefined) {
+
+      const result = await withChainLock(chainId, async () => {
         const provider = new JsonRpcProvider(rpcUrl, chainId);
-        txReq.nonce = await provider.getTransactionCount(wallet.address, "pending");
-      }
-      const signedTx = await wallet.signTransaction(txReq);
-      let txHash = null;
-      if (msg.broadcast !== false) {
-        txHash = await broadcastRawTx(rpcUrl, signedTx);
-      }
-      process.send?.({
-        id,
-        ok: true,
-        from: wallet.address,
-        nonce: txReq.nonce,
-        signedTx,
-        txHash,
+        const nonceKey = `${chainId}:${wallet.address.toLowerCase()}`;
+
+        let nonce;
+        if (msg.tx?.nonce != null) {
+          nonce = Number(msg.tx.nonce);
+        } else if (localPendingNonces.has(nonceKey)) {
+          nonce = localPendingNonces.get(nonceKey);
+        } else {
+          nonce = await provider.getTransactionCount(wallet.address, "pending");
+        }
+
+        let gasLimit = msg.tx?.gasLimit != null ? BigInt(msg.tx.gasLimit) : null;
+        if (gasLimit === null) {
+          try {
+            const est = await provider.estimateGas({
+              from: wallet.address,
+              to: msg.tx?.to,
+              data: msg.tx?.data || "0x",
+              value: msg.tx?.value != null ? BigInt(msg.tx.value) : 0n,
+            });
+            gasLimit = (est * 120n) / 100n;
+          } catch {
+            gasLimit = DEFAULT_FALLBACK_GAS_LIMIT;
+          }
+        }
+
+        let maxFeePerGas = msg.tx?.maxFeePerGas != null ? BigInt(msg.tx.maxFeePerGas) : null;
+        let maxPriorityFeePerGas =
+          msg.tx?.maxPriorityFeePerGas != null ? BigInt(msg.tx.maxPriorityFeePerGas) : 0n;
+        if (maxFeePerGas === null) {
+          try {
+            const feeData = await provider.getFeeData();
+            if (feeData.maxFeePerGas != null && feeData.maxFeePerGas > 0n) {
+              maxFeePerGas = (feeData.maxFeePerGas * 130n) / 100n;
+            } else if (feeData.gasPrice != null && feeData.gasPrice > 0n) {
+              maxFeePerGas = (feeData.gasPrice * 130n) / 100n;
+            } else {
+              maxFeePerGas = DEFAULT_FALLBACK_MAX_FEE;
+            }
+          } catch {
+            maxFeePerGas = DEFAULT_FALLBACK_MAX_FEE;
+          }
+        }
+
+        const txReq = {
+          to: msg.tx?.to,
+          data: msg.tx?.data || "0x",
+          value: msg.tx?.value != null ? BigInt(msg.tx.value) : 0n,
+          nonce,
+          gasLimit,
+          maxPriorityFeePerGas,
+          maxFeePerGas,
+          chainId,
+          type: 2,
+        };
+
+        const signedTx = await wallet.signTransaction(txReq);
+        let txHash = null;
+        if (msg.broadcast !== false) {
+          try {
+            txHash = await broadcastRawTx(rpcUrl, signedTx);
+            localPendingNonces.set(nonceKey, nonce + 1);
+          } catch (err) {
+            localPendingNonces.delete(nonceKey);
+            throw err;
+          }
+        } else {
+          // Track signed nonces sequentially within the same worker even for offline tests
+          localPendingNonces.set(nonceKey, nonce + 1);
+        }
+        return {
+          from: wallet.address,
+          nonce,
+          gasLimit: gasLimit.toString(),
+          maxFeePerGas: maxFeePerGas.toString(),
+          signedTx,
+          txHash,
+        };
       });
+
+      process.send?.({ id, ok: true, ...result });
       return;
     }
 
@@ -225,14 +408,37 @@ process.on("message", async (msg) => {
       const accountIndex = Number(msg.accountIndex ?? 1);
       const apiKeyIndex = Number(msg.apiKeyIndex ?? 4);
       const chainId = Number(msg.chainId ?? 466324);
+      const lighterApiUrl = msg.lighterApiUrl || process.env.LIGHTER_API_URL || "https://api.rh.lighter.xyz";
       await ensureLighterClient({ chainId, accountIndex, apiKeyIndex });
+      const nonce = await resolveNextLighterNonce({
+        lighterApiUrl,
+        signingChainId: chainId,
+        accountIndex,
+        apiKeyIndex,
+        explicitNonce: msg.nonce,
+        broadcast: msg.broadcast === true,
+      });
       const signed = await signLighterCancelOrder({
         accountIndex,
         marketIndex: Number(msg.marketIndex ?? 0),
         orderIndex: String(msg.orderIndex ?? "1"),
-        nonce: Number(msg.nonce ?? 1),
+        nonce,
       });
-      process.send?.({ id, ok: true, chainId, ...signed });
+      if (msg.broadcast === true) {
+        const body = await broadcastLighterTx(lighterApiUrl, signed.txType, signed.txInfo);
+        process.send?.({
+          id,
+          ok: true,
+          chainId,
+          nonce,
+          signer: "lighter-go-ecgfp5-wasm",
+          submitted: true,
+          response: body,
+          ...signed,
+        });
+        return;
+      }
+      process.send?.({ id, ok: true, chainId, nonce, signer: "lighter-go-ecgfp5-wasm", submitted: false, ...signed });
       return;
     }
 
@@ -250,6 +456,14 @@ process.on("message", async (msg) => {
       const accountIndex = Number(order.accountIndex ?? 1);
       const apiKeyIndex = Number(order.apiKeyIndex ?? 4);
       await ensureLighterClient({ chainId: signingChainId, accountIndex, apiKeyIndex });
+      const nonce = await resolveNextLighterNonce({
+        lighterApiUrl,
+        signingChainId,
+        accountIndex,
+        apiKeyIndex,
+        explicitNonce: order.nonce,
+        broadcast: msg.broadcast !== false,
+      });
 
       const signed = await signLighterCreateOrder({
         accountIndex,
@@ -263,7 +477,7 @@ process.on("message", async (msg) => {
         reduceOnly: Number(order.reduceOnly ?? 0),
         triggerPrice: String(order.triggerPrice ?? "0"),
         orderExpiry: Number(order.orderExpiry ?? -1),
-        nonce: Number(order.nonce ?? 1),
+        nonce,
       });
 
       if (msg.broadcast === false) {
@@ -272,6 +486,7 @@ process.on("message", async (msg) => {
           ok: true,
           from: wallet.address,
           signingChainId,
+          nonce,
           signer: "lighter-go-ecgfp5-wasm",
           txType: signed.txType,
           txHash: signed.txHash,
@@ -286,24 +501,13 @@ process.on("message", async (msg) => {
         return;
       }
 
-      const res = await fetch(`${lighterApiUrl.replace(/\/+$/, "")}/api/v1/sendTx`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          tx_type: signed.txType,
-          tx_info: signed.txInfo,
-        }),
-      });
-      if (!res.ok) {
-        process.send?.({ id, ok: false, error: `LIGHTER_HTTP_${res.status}` });
-        return;
-      }
-      const body = await res.json();
+      const body = await broadcastLighterTx(lighterApiUrl, signed.txType, signed.txInfo);
       process.send?.({
         id,
         ok: true,
         from: wallet.address,
         signingChainId,
+        nonce,
         signer: "lighter-go-ecgfp5-wasm",
         txType: signed.txType,
         txHash: signed.txHash,

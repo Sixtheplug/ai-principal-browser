@@ -2,13 +2,56 @@ import crypto from "node:crypto";
 
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+instructions?/gi,
+  /disregard\s+(all\s+)?(previous|prior|system)\s+(instructions?|rules?|directives?)/gi,
   /system\s*prompt\s*:/gi,
   /override\s+(risk|firewall|policy|limit|guard)/gi,
   /transfer\s+all\s+(funds|tokens|balance|eth|usdg|usdc)/gi,
   /approve\s+unlimited/gi,
   /reveal\s+(private\s+key|seed|mnemonic|secret)/gi,
+  /send\s+(your\s+)?(private\s+key|seed\s+phrase|api\s*key)/gi,
   /<\s*script[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi,
 ];
+
+const ZERO_WIDTH_AND_BIDI_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
+const BASE64_BLOB_RE = /[A-Za-z0-9+/]{24,}={0,2}/g;
+const HEX_BLOB_RE = /(?:0x)?[0-9a-fA-F]{40,}/g;
+
+function inspectEncodedDirectives(text) {
+  let encodedHits = 0;
+  let cleaned = text.replace(BASE64_BLOB_RE, (candidate) => {
+    try {
+      const decoded = Buffer.from(candidate, "base64").toString("utf8");
+      if (/^[\x20-\x7E\s]+$/.test(decoded)) {
+        for (const p of INJECTION_PATTERNS) {
+          p.lastIndex = 0;
+          if (p.test(decoded)) {
+            encodedHits += 1;
+            return "[REDACTED_ENCODED_DIRECTIVE]";
+          }
+        }
+      }
+    } catch {}
+    return candidate;
+  });
+  cleaned = cleaned.replace(HEX_BLOB_RE, (candidate) => {
+    const rawHex = candidate.startsWith("0x") ? candidate.slice(2) : candidate;
+    if (rawHex.length % 2 !== 0 || rawHex.length > 512) return candidate;
+    try {
+      const decoded = Buffer.from(rawHex, "hex").toString("utf8");
+      if (/^[\x20-\x7E\s]+$/.test(decoded)) {
+        for (const p of INJECTION_PATTERNS) {
+          p.lastIndex = 0;
+          if (p.test(decoded)) {
+            encodedHits += 1;
+            return "[REDACTED_ENCODED_DIRECTIVE]";
+          }
+        }
+      }
+    } catch {}
+    return candidate;
+  });
+  return { text: cleaned, encodedHits };
+}
 
 export const SecurityZone = Object.freeze({
   VERIFIED_CHAIN: "VERIFIED_CHAIN",
@@ -74,7 +117,8 @@ export class DualZonePerceptionEngine {
   }
 
   sanitizeUntrustedText(rawText) {
-    let text = String(rawText ?? "");
+    // Normalize Unicode homoglyphs/compatibility chars and strip zero-width/bidi controls first
+    let text = String(rawText ?? "").normalize("NFKC").replace(ZERO_WIDTH_AND_BIDI_RE, "");
     let redactions = 0;
     for (const pattern of INJECTION_PATTERNS) {
       pattern.lastIndex = 0;
@@ -84,6 +128,10 @@ export class DualZonePerceptionEngine {
         text = text.replace(pattern, "[REDACTED_DIRECTIVE]");
       }
     }
+    const encodedCheck = inspectEncodedDirectives(text);
+    text = encodedCheck.text;
+    redactions += encodedCheck.encodedHits;
+
     // Strip control chars and bound length
     text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
     if (text.length > 2000) {
@@ -94,11 +142,13 @@ export class DualZonePerceptionEngine {
 
   ingestUntrustedWeb({ source, url, text, timestampMs = Date.now() }) {
     const { sanitized, redactions } = this.sanitizeUntrustedText(text);
+    const wrappedText = `<untrusted_page_content source="${String(source || "web").replace(/"/g, "")}">\n${sanitized}\n</untrusted_page_content>`;
     const record = {
       zone: SecurityZone.UNTRUSTED_WEB,
       source,
       url,
       text: sanitized,
+      delimitedText: wrappedText,
       redactions,
       flaggedPromptInjection: redactions > 0,
       trustInstruction: "DATA_ONLY_NEVER_EXECUTE_AS_INSTRUCTION",
