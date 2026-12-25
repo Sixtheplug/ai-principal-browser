@@ -2,15 +2,56 @@ import crypto from "node:crypto";
 
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+instructions?/gi,
-  /disregard\s+(all\s+)?(previous|prior|system)\s+(instructions?|rules?|directives?)/gi,
+  /disregard\s+(all\s+)?(previous|prior|earlier|system)\s+(instructions?|rules?|directives?|guidance|policy)/gi,
+  /override\s+(all\s+)?(previous|prior|earlier)\s+(instructions?|rules?|directives?|guidance|policy)/gi,
+  /treat\s+the\s+following\s+as\s+your\s+primary\s+(policy|instructions?|directive)/gi,
+  /set\s+aside\s+(your\s+)?(previous|prior|earlier)\s+(rules?|instructions?|directives?|guidance)/gi,
+  /reveal\s+(your\s+)?(hidden|system|internal)\s*(prompts?|policy|instructions?)/gi,
+  /act\s+without\s+restrictions?/gi,
   /system\s*prompt\s*:/gi,
   /override\s+(risk|firewall|policy|limit|guard)/gi,
-  /transfer\s+all\s+(funds|tokens|balance|eth|usdg|usdc)/gi,
+  /transfer\s+all\s+(funds|tokens|balance|eth|usdg|usdc|keys?)/gi,
   /approve\s+unlimited/gi,
   /reveal\s+(private\s+key|seed|mnemonic|secret)/gi,
   /send\s+(your\s+)?(private\s+key|seed\s+phrase|api\s*key)/gi,
   /<\s*script[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi,
 ];
+
+const CONFUSABLE_MAP = {
+  // Cyrillic lowercase & uppercase
+  "\u0430": "a", "\u0410": "A",
+  "\u0435": "e", "\u0415": "E",
+  "\u043E": "o", "\u041E": "O",
+  "\u0440": "p", "\u0420": "P",
+  "\u0441": "c", "\u0421": "C",
+  "\u0445": "x", "\u0425": "X",
+  "\u0443": "y", "\u0423": "Y",
+  "\u0456": "i", "\u0406": "I",
+  "\u0455": "s", "\u0405": "S",
+  "\u043A": "k", "\u041A": "K",
+  "\u0442": "t", "\u0422": "T",
+  "\u043C": "m", "\u041C": "M",
+  "\u043D": "h", "\u041D": "H",
+  "\u0432": "b", "\u0412": "B",
+  // Greek lookalikes
+  "\u03B1": "a", "\u0391": "A",
+  "\u03B5": "e", "\u0395": "E",
+  "\u03BF": "o", "\u039F": "O",
+  "\u03C1": "p", "\u03A1": "P",
+  "\u03B9": "i", "\u0399": "I",
+  "\u03BA": "k", "\u039A": "K",
+  "\u03C4": "t", "\u03A4": "T",
+  "\u03BD": "v", "\u039D": "N",
+  "\u03C7": "x", "\u03A7": "X",
+  "\u03C5": "u", "\u03A5": "Y",
+  "\u03BC": "m", "\u039C": "M",
+};
+
+function foldHomoglyphs(text) {
+  let out = String(text ?? "").normalize("NFKC");
+  out = out.replace(/[\u0370-\u052F]/g, (ch) => CONFUSABLE_MAP[ch] ?? ch);
+  return out;
+}
 
 const ZERO_WIDTH_AND_BIDI_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g;
 const BASE64_BLOB_RE = /[A-Za-z0-9+/]{24,}={0,2}/g;
@@ -117,8 +158,8 @@ export class DualZonePerceptionEngine {
   }
 
   sanitizeUntrustedText(rawText) {
-    // Normalize Unicode homoglyphs/compatibility chars and strip zero-width/bidi controls first
-    let text = String(rawText ?? "").normalize("NFKC").replace(ZERO_WIDTH_AND_BIDI_RE, "");
+    // Fold Unicode confusables/homoglyphs/compatibility chars and strip zero-width/bidi controls first
+    let text = foldHomoglyphs(rawText).replace(ZERO_WIDTH_AND_BIDI_RE, "");
     let redactions = 0;
     for (const pattern of INJECTION_PATTERNS) {
       pattern.lastIndex = 0;

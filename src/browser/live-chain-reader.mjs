@@ -282,36 +282,28 @@ export async function readLiveRobinhoodState({
 }
 
 export const PRINCIPAL_EVOLUTION_GOVERNOR_4663 = "0xdff1b887181f516e4994464b3397DAf7F730D989";
-const SYNC_TELEMETRY_SELECTOR = "0x7ad4bdd3";
+const SYNC_TELEMETRY_SELECTOR = "0x72365eef";
 const EVOLUTION_WEIGHT_SELECTOR = "0x2c381ee1";
 const VERIFIED_NAV_SELECTOR = "0x8ca9d821";
 const ACTIVE_EPOCHS_SELECTOR = "0xafce05a3";
 
-export function buildSyncPrincipalTelemetryCalldata({ agentId, navUsd18, solvencyEpochs }) {
+export function buildSyncPrincipalTelemetryCalldata({ agentId }) {
   const id = Number(agentId);
   if (!Number.isInteger(id) || id < 1) {
     throw new Error(`INVALID_AGENT_ID:${agentId}`);
   }
-  const nav = BigInt(navUsd18);
-  if (nav < 0n) throw new Error(`INVALID_NAV_USD18:${navUsd18}`);
-  const epochs = Number(solvencyEpochs);
-  if (!Number.isInteger(epochs) || epochs < 0) {
-    throw new Error(`INVALID_SOLVENCY_EPOCHS:${solvencyEpochs}`);
-  }
   const data =
     SYNC_TELEMETRY_SELECTOR +
-    BigInt(id).toString(16).padStart(64, "0") +
-    nav.toString(16).padStart(64, "0") +
-    BigInt(epochs).toString(16).padStart(64, "0");
+    BigInt(id).toString(16).padStart(64, "0");
   return {
     chainId: 4663,
     to: PRINCIPAL_EVOLUTION_GOVERNOR_4663,
     data,
     value: "0",
-    method: "syncPrincipalTelemetry(uint256,uint256,uint256)",
+    method: "syncPrincipalTelemetry(uint256)",
     selector: SYNC_TELEMETRY_SELECTOR,
     unsigned: true,
-    args: { agentId: id, navUsd18: nav.toString(), solvencyEpochs: epochs },
+    args: { agentId: id },
   };
 }
 

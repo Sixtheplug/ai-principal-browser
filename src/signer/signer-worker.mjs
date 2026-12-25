@@ -75,8 +75,34 @@ function getAllowedTargets() {
   return new Set([...CANONICAL_ALLOWED_TARGETS, ...extra]);
 }
 
+// Canonical function selector allowlist per target contract (lowercase 4-byte selectors)
+const CANONICAL_ALLOWED_SELECTORS = {
+  // USDG
+  "0x5fc5360d0400a0fd4f2af552add042d716f1d168": new Set(["0xa9059cbb", "0x095ea7b3"]), // transfer, approve
+  // OSTreasuryRouter (v3.1.0 & v3.0.0)
+  "0x18a0a42e554877602606c981f466e72919f1b072": new Set(["0x767d9568"]), // depositUsdgRevenue
+  "0x7adc3340b0e60718ff5efcf94887623f63c33357": new Set(["0x767d9568"]), // depositUsdgRevenue (v3.0.0)
+  // PrincipalEvolutionGovernor (v3.1.0 & v3.0.0)
+  "0xdff1b887181f516e4994464b3397daf7f730d989": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // syncPrincipalTelemetry, propose, vote, execute, graduateToFullSovereignty
+  "0x61ad3fd6f593f9df987fda7e110e20d952475cf8": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]),
+  // PrincipalRiskKernel (audit root)
+  "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad": new Set(["0x9cae27d2"]), // commitAuditRoot
+  // SubAgentEscrowDriverV2 / V1
+  "0xe8bacff5f7d4f6dea502629363184023966b057f": new Set(["0x46ffbd65", "0x9cae27d2"]), // submitDeliverable, commitAuditRoot
+};
+
+function getExtraAllowedSelectors() {
+  const raw = String(process.env.WORKER_ALLOWED_SELECTORS || "").trim();
+  const out = new Set();
+  if (!raw) return out;
+  for (const item of raw.split(",")) {
+    const s = item.trim().toLowerCase();
+    if (/^0x[0-9a-f]{8}$/.test(s)) out.add(s);
+  }
+  return out;
+}
+
 function enforceWorkerPolicy(tx) {
-  if (process.env.WORKER_DISABLE_POLICY === "1") return;
   const to = String(tx?.to || "").trim().toLowerCase();
   const data = String(tx?.data || "0x").trim().toLowerCase();
   const value = tx?.value != null ? BigInt(tx.value) : 0n;
@@ -96,16 +122,29 @@ function enforceWorkerPolicy(tx) {
   if (!isCanonicalTarget && !isUsdgTransfer) {
     throw new Error(`WORKER_POLICY_DENIED: target ${to} is not in canonical allowlist`);
   }
+
+  // Selector-level policy check (always on; WORKER_DISABLE_POLICY is permanently removed)
+  if (data && data !== "0x" && data.length >= 10) {
+    const selector = data.slice(0, 10);
+    const targetAllow = CANONICAL_ALLOWED_SELECTORS[to];
+    const extraSelectors = getExtraAllowedSelectors();
+    if (targetAllow && !targetAllow.has(selector) && !extraSelectors.has(selector)) {
+      throw new Error(`WORKER_POLICY_SELECTOR_DENIED: selector ${selector} is not allowed on ${to}`);
+    }
+    if (!targetAllow && extraSelectors.size > 0 && !extraSelectors.has(selector)) {
+      throw new Error(`WORKER_POLICY_SELECTOR_DENIED: selector ${selector} is not allowed on ${to}`);
+    }
+  }
 }
 
-async function resolveNextLighterNonce({ lighterApiUrl, signingChainId, accountIndex, apiKeyIndex, explicitNonce, broadcast }) {
+async function resolveNextLighterNonce({ lighterApiUrl, signingChainId, accountIndex, apiKeyIndex, explicitNonce }) {
   const key = `${signingChainId}:${accountIndex}:${apiKeyIndex}`;
   if (explicitNonce !== undefined && explicitNonce !== null) {
     const n = Number(explicitNonce);
     lighterNonces.set(key, Math.max(n + 1, lighterNonces.get(key) ?? n + 1));
     return n;
   }
-  if (broadcast !== false && lighterApiUrl) {
+  if (lighterApiUrl) {
     try {
       const url = `${lighterApiUrl.replace(/\/+$/, "")}/api/v1/nextNonce?account_index=${accountIndex}&api_key_index=${apiKeyIndex}`;
       const res = await fetch(url);
@@ -118,7 +157,7 @@ async function resolveNextLighterNonce({ lighterApiUrl, signingChainId, accountI
         }
       }
     } catch {
-      // fall back to local rolling nonce tracker
+      // fall back to local rolling nonce tracker when offline/unreachable
     }
   }
   const current = lighterNonces.get(key) ?? 1;

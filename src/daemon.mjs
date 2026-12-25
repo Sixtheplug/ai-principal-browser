@@ -6,7 +6,7 @@ import { DualZonePerceptionEngine } from "./browser/perception.mjs";
 import { CounterpartyResolver } from "./browser/counterparty.mjs";
 import { X402Interceptor } from "./browser/x402-interceptor.mjs";
 import { PreFlightFirewall } from "./browser/preflight.mjs";
-import { CryptographicDevTools } from "./browser/devtools-audit.mjs";
+import { CryptographicDevTools, DEFAULT_AUDIT_DB_PATH } from "./browser/devtools-audit.mjs";
 import { UnifiedExecutionRouter } from "./execution/unified-router.mjs";
 import {
   readLiveRobinhoodState,
@@ -18,8 +18,14 @@ import { createGlassServer } from "./glass/server.mjs";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "./state/ledger.mjs";
 import { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663, CANONICAL_USDG_4663 } from "./rails/x402-merchant.mjs";
 import { callX402Compute } from "./rails/x402-compute-client.mjs";
+import { createSignedRfq, verifySignedRfq } from "./rails/x402-rfq.mjs";
 import { ExtensionRegistry } from "./rails/extension-sdk.mjs";
-import { AutonomousCanaryController } from "./evolution/extension-loop.mjs";
+import {
+  AutonomousCanaryController,
+  DEFAULT_CANARY_DB_PATH,
+  signTrybotReceipt,
+  buildBountySubmissionPayload,
+} from "./evolution/extension-loop.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
@@ -45,6 +51,8 @@ export function createBrowserDaemon({
   merchantPrincipalAddress = null,
   merchantBaseOrigin = null,
   ledgerDbPath = process.env.PRINCIPAL_LEDGER_DB || ":memory:",
+  auditDbPath = process.env.PRINCIPAL_AUDIT_DB || DEFAULT_AUDIT_DB_PATH,
+  canaryDbPath = process.env.PRINCIPAL_CANARY_DB || DEFAULT_CANARY_DB_PATH,
   watchdogStallTimeoutMs = Number(process.env.WATCHDOG_STALL_TIMEOUT_MS || 15_000),
   watchdogIntervalMs = 0,
   telemetryCacheTtlMs = 2_000,
@@ -56,7 +64,7 @@ export function createBrowserDaemon({
   const cfg = loadConfig();
   const targetRpc = rpcUrl || process.env.ROBINHOOD_RPC_URL || cfg.mainnet.rpcUrl;
   const perception = new DualZonePerceptionEngine();
-  const devtools = new CryptographicDevTools();
+  const devtools = new CryptographicDevTools(auditDbPath);
   const ledger = new PrincipalLedger({ dbPath: ledgerDbPath, chainId: cfg.mainnet.chainId });
   const watchdog = new SequencerInclusionWatchdog({
     ledger,
@@ -70,7 +78,7 @@ export function createBrowserDaemon({
     baseResourceOrigin: merchantBaseOrigin,
   });
   const extensions = new ExtensionRegistry();
-  const canary = new AutonomousCanaryController(canaryConfig);
+  const canary = new AutonomousCanaryController({ canaryDbPath, ...canaryConfig });
 
   let lastLiveChain = null;
   let lastLiveChainAtMs = 0;
@@ -360,8 +368,8 @@ export function createBrowserDaemon({
     target,
     data = "0x",
     value = "0",
-    gasLimit = "250000",
-    maxFeeWei = "30000000",
+    gasLimit = null,
+    maxFeeWei = null,
     maxPriorityFeeWei = "0",
     arbBlockSubmitted = null,
     nowMs = Date.now(),
@@ -372,28 +380,29 @@ export function createBrowserDaemon({
     if (typeof preflightCheck === "function") {
       await preflightCheck({ account, target, data, value, maxFeeWei });
     }
-    const reservation = ledger.reserveNonce({ idempotencyKey, account, target, maxFeeWei, nowMs });
+    const reservation = ledger.reserveNonce({ idempotencyKey, account, target, maxFeeWei: maxFeeWei ?? "0", nowMs });
     if (reservation.reused) {
       return { reused: true, record: reservation.record };
     }
     let txHash = null;
     if (typeof submitFn === "function") {
-      txHash = await submitFn(reservation.record, { target, data, value, broadcast });
+      txHash = await submitFn(reservation.record, { target, data, value, broadcast, gasLimit, maxFeeWei });
     } else if (mode === "live") {
+      const txPayload = {
+        to: target,
+        data,
+        value,
+        nonce: reservation.record.nonce,
+        maxPriorityFeePerGas: maxPriorityFeeWei,
+        chainId: cfg.mainnet.chainId,
+      };
+      if (gasLimit !== null && gasLimit !== undefined) txPayload.gasLimit = gasLimit;
+      if (maxFeeWei !== null && maxFeeWei !== undefined) txPayload.maxFeePerGas = maxFeeWei;
       const resp = await callSignerWorker({
         type: "sign_and_send",
         rpcUrl: targetRpc,
         broadcast,
-        tx: {
-          to: target,
-          data,
-          value,
-          nonce: reservation.record.nonce,
-          gasLimit,
-          maxFeePerGas: maxFeeWei,
-          maxPriorityFeePerGas: maxPriorityFeeWei,
-          chainId: cfg.mainnet.chainId,
-        },
+        tx: txPayload,
       });
       if (!resp.ok) {
         throw new Error(resp.error || "SIGNER_WORKER_ERROR");
@@ -539,7 +548,22 @@ export function createBrowserDaemon({
     broadcast = mode === "live",
     fetchFn: customFetch = fetchFn,
     submitFn = null,
+    waitInclusionFn = (txHash, timeoutMs) => pollSpotInclusion(txHash, timeoutMs),
+    inclusionTimeoutMs = 12_000,
   } = {}) {
+    const isReceiptSuccess = (r) =>
+      Boolean(r) && (r.status === "0x1" || r.status === 1 || r.status === 1n);
+    const assertTxConfirmed = async (txHash, label) => {
+      if (!broadcast) return null;
+      const receipt = await waitInclusionFn(txHash, inclusionTimeoutMs);
+      if (!receipt) {
+        throw new Error(`PAYMENT_TX_NOT_CONFIRMED:${label}:${txHash}`);
+      }
+      if (!isReceiptSuccess(receipt)) {
+        throw new Error(`PAYMENT_TX_REVERTED:${label}:${txHash}:status=${receipt.status}`);
+      }
+      return receipt;
+    };
     const padAddr = (a) => String(a || "").toLowerCase().replace(/^0x/, "").padStart(64, "0");
     const padUint = (v) => BigInt(v || "0").toString(16).padStart(64, "0");
     const buildSettlementPlan = (challenge) => {
@@ -613,7 +637,8 @@ export function createBrowserDaemon({
           broadcast,
           submitFn,
         });
-        await dispatchSpotTx({
+        await assertTxConfirmed(merchantDispatch.record.tx_hash, "merchant");
+        const approveDispatch = await dispatchSpotTx({
           idempotencyKey: `x402-approve-fee-${nonceTag}`,
           account,
           target: plan.approveFeeTx.target,
@@ -622,6 +647,7 @@ export function createBrowserDaemon({
           broadcast,
           submitFn,
         });
+        await assertTxConfirmed(approveDispatch.record.tx_hash, "approve_fee");
         const treasuryDispatch = await dispatchSpotTx({
           idempotencyKey: `x402-treasury-fee-${nonceTag}`,
           account,
@@ -631,6 +657,7 @@ export function createBrowserDaemon({
           broadcast,
           submitFn,
         });
+        await assertTxConfirmed(treasuryDispatch.record.tx_hash, "treasury_fee");
         if (typeof buildProofFn === "function") {
           return buildProofFn(challenge, merchantDispatch.record, treasuryDispatch.record, plan);
         }
@@ -769,8 +796,110 @@ export function createBrowserDaemon({
     };
   }
 
+  let auditAnchorTimer = null;
+
+  async function cancelLighterOrder({
+    marketIndex,
+    orderIndex,
+    accountIndex = 1,
+    apiKeyIndex = 4,
+    nonce = null,
+    broadcast = false,
+    lighterApiUrl = process.env.LIGHTER_API_URL || cfg.lighterRh?.restUrl || "https://api.rh.lighter.xyz",
+    signingChainId = cfg.lighterRh?.signingChainId || 466324,
+  } = {}) {
+    if (mode !== "live") {
+      throw new Error("READ_ONLY_DAEMON: Lighter cancel disabled");
+    }
+    const resp = await callSignerWorker({
+      type: "lighter_sign_cancel_order",
+      accountIndex,
+      apiKeyIndex,
+      chainId: signingChainId,
+      lighterApiUrl,
+      marketIndex,
+      orderIndex,
+      nonce,
+      broadcast,
+    });
+    if (!resp.ok) throw new Error(resp.error || "SIGNER_WORKER_ERROR");
+    return resp;
+  }
+
+  async function runAuditRootAnchorCycle({ kernelAddress = cfg.deployments?.principalRiskKernel, submitFn = null, broadcast = false } = {}) {
+    const payload = devtools.buildCommitAuditRootPayload(kernelAddress);
+    if (mode === "live" && broadcast) {
+      return dispatchSpotTx({
+        idempotencyKey: `audit-root-${payload.rootHash}`,
+        account: sovereignAccountAddress || "0x0000000000000000000000000000000000000000",
+        target: kernelAddress,
+        data: payload.data,
+        value: "0",
+        broadcast: true,
+        submitFn,
+      });
+    }
+    return { anchored: false, mode, payload };
+  }
+
+  function startAuditRootAnchorLoop(intervalMs = 60_000, opts = {}) {
+    if (auditAnchorTimer) return auditAnchorTimer;
+    auditAnchorTimer = setInterval(() => {
+      runAuditRootAnchorCycle(opts).catch(() => {});
+    }, intervalMs);
+    auditAnchorTimer.unref?.();
+    return auditAnchorTimer;
+  }
+
+  function stopAuditRootAnchorLoop() {
+    if (auditAnchorTimer) {
+      clearInterval(auditAnchorTimer);
+      auditAnchorTimer = null;
+    }
+  }
+
+  async function submitBountyWork({
+    receipt,
+    bountyId,
+    escrowId,
+    deliverableUri,
+    signMessageFn = null,
+    signerAgentId = agentId,
+  } = {}) {
+    const effectiveSign =
+      signMessageFn ||
+      (async (msg) => {
+        if (mode !== "live") throw new Error("READ_ONLY_DAEMON: signing disabled");
+        const r = await callSignerWorker({ type: "sign_message", message: msg });
+        if (!r.ok) throw new Error(r.error || "SIGNER_WORKER_ERROR");
+        return r.signature;
+      });
+    const signedReceipt = await signTrybotReceipt(receipt, effectiveSign);
+    const payload = buildBountySubmissionPayload(signedReceipt, escrowId, {
+      artifactUri: deliverableUri,
+    });
+    return { signedReceipt, payload };
+  }
+
+  async function createSignedJobRfq(params = {}) {
+    const effectiveSign =
+      params.signMessageFn ||
+      (async (msg) => {
+        if (mode !== "live") throw new Error("READ_ONLY_DAEMON: signing disabled");
+        const r = await callSignerWorker({ type: "sign_message", message: msg });
+        if (!r.ok) throw new Error(r.error || "SIGNER_WORKER_ERROR");
+        return r.signature;
+      });
+    return createSignedRfq({ ...params, signMessageFn: effectiveSign });
+  }
+
+  function verifySignedJobRfq(envelope, opts = {}) {
+    return verifySignedRfq(envelope, opts);
+  }
+
   function shutdown() {
     stopWatchdog();
+    stopAuditRootAnchorLoop();
     if (trybotWorker && !trybotWorker.killed) {
       trybotWorker.kill("SIGTERM");
       trybotWorker = null;
@@ -805,6 +934,13 @@ export function createBrowserDaemon({
     requestPaidCompute,
     dispatchSpotTx,
     submitLighterOrder,
+    cancelLighterOrder,
+    runAuditRootAnchorCycle,
+    startAuditRootAnchorLoop,
+    stopAuditRootAnchorLoop,
+    submitBountyWork,
+    createSignedJobRfq,
+    verifySignedJobRfq,
     startWatchdog,
     stopWatchdog,
     registerExtension,

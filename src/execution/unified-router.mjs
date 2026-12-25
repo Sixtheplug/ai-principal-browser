@@ -149,6 +149,25 @@ export class UnifiedExecutionRouter {
         return { status: "DROPPED_TIMEOUT", rail: "spot_4663", txHash: sent.hash, reasons: [reason] };
       }
 
+      const receiptOk =
+        receipt.status === "0x1" ||
+        receipt.status === 1 ||
+        receipt.status === 1n ||
+        (receipt.status === undefined && Boolean(receipt.blockNumber));
+      if (!receiptOk) {
+        const reason = `SPOT_TX_REVERTED_ONCHAIN:${receipt.status}`;
+        this.devtools.record({
+          inputStateHash,
+          modelAttestation,
+          rail: "spot_4663",
+          status: "REJECTED",
+          preflightSimDiff: gated.simulation.simDiff,
+          reasons: [reason],
+          settledTxHash: receipt.hash || sent.hash,
+        });
+        return { ok: false, status: "REVERTED_ONCHAIN", rail: "spot_4663", txHash: receipt.hash || sent.hash, result: receipt, reasons: [reason] };
+      }
+
       this.devtools.record({
         inputStateHash,
         modelAttestation,
@@ -158,7 +177,7 @@ export class UnifiedExecutionRouter {
         reasons: ["OK"],
         settledTxHash: receipt.hash || sent.hash,
       });
-      return { status: "EXECUTED", rail: "spot_4663", result: receipt };
+      return { ok: true, status: "EXECUTED", rail: "spot_4663", result: receipt };
     }
 
     throw new Error(`UNKNOWN_EXECUTION_RAIL:${intent.rail}`);
