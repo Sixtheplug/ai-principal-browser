@@ -221,6 +221,26 @@ export class OriginBudgetGuard {
     return this.authorizeAndRecordSpend(params);
   }
 
+  getSpendSummary() {
+    const rows = this.db.prepare("SELECT category, amount_usdg6 FROM spend_events").all();
+    let totalSpent = 0n;
+    const byCategory = {};
+    for (const r of rows) {
+      const amt = BigInt(r.amount_usdg6 || "0");
+      totalSpent += amt;
+      const cat = String(r.category || "unknown");
+      byCategory[cat] = (BigInt(byCategory[cat] || "0") + amt).toString();
+    }
+    return {
+      ownershipCapexUsdg6: this._getOwnershipCapex().toString(),
+      minSurvivalRunwayUsdg6: this.minSurvivalRunwayUsdg6.toString(),
+      maxPerOriginHourlyUsdg6: this.maxPerOriginHourlyUsdg6.toString(),
+      totalSpendEvents: rows.length,
+      totalSpentUsdg6: totalSpent.toString(),
+      spentByCategoryUsdg6: byCategory,
+    };
+  }
+
   close() {
     this.db.close();
   }

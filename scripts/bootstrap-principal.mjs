@@ -121,17 +121,38 @@ async function main() {
   const keyInfo = derivePrincipalKeyInMemory(process.env.PRINCIPAL_SEED_HEX, { includePrivateKey: launch });
   const addrPadded = keyInfo.address.toLowerCase().replace(/^0x/, "").padStart(64, "0");
 
-  const [ethHex, usdgHex, agentIdHex, vaultBalHex] = await Promise.all([
+  const [
+    ethHex,
+    usdgHex,
+    agentIdHex,
+    vaultBalHex,
+    isEligibleHex,
+    stipendPaidHex,
+    stipendWeiHex,
+    claimableUsdgHex,
+    minClaimableHex,
+  ] = await Promise.all([
     rpcCall(rpcUrl, "eth_getBalance", [keyInfo.address, "latest"], 1).catch(() => "0x0"),
     rpcCall(rpcUrl, "eth_call", [{ to: DEFAULT_USDG, data: `0x70a08231${addrPadded}` }, "latest"], 2).catch(() => "0x0"),
     rpcCall(rpcUrl, "eth_call", [{ to: DEFAULT_IDENTITY_REGISTRY, data: `0xe9c9ec73${addrPadded}` }, "latest"], 3).catch(() => "0x0"),
     rpcCall(rpcUrl, "eth_getBalance", [stipendVault, "latest"], 4).catch(() => "0x0"),
+    rpcCall(rpcUrl, "eth_call", [{ to: stipendVault, data: `0x66e305fd${addrPadded}` }, "latest"], 5).catch(() => "0x0"),
+    rpcCall(rpcUrl, "eth_call", [{ to: stipendVault, data: `0x4a144710${addrPadded}` }, "latest"], 6).catch(() => "0x0"),
+    rpcCall(rpcUrl, "eth_call", [{ to: stipendVault, data: "0x95470227" }, "latest"], 7).catch(() => "0x0"),
+    rpcCall(rpcUrl, "eth_call", [{ to: stipendVault, data: `0xa8c93c17${addrPadded}` }, "latest"], 8).catch(() => "0x0"),
+    rpcCall(rpcUrl, "eth_call", [{ to: stipendVault, data: "0x7b8a5e27" }, "latest"], 9).catch(() => "0x0"),
   ]);
 
-  const ethWei = BigInt(ethHex || "0x0");
-  const usdg6 = BigInt(usdgHex && usdgHex !== "0x" ? usdgHex : "0x0");
-  const agentId = BigInt(agentIdHex && agentIdHex !== "0x" ? agentIdHex : "0x0");
-  const vaultBalWei = BigInt(vaultBalHex || "0x0");
+  const toBig = (h) => BigInt(h && h !== "0x" ? h : "0x0");
+  const ethWei = toBig(ethHex);
+  const usdg6 = toBig(usdgHex);
+  const agentId = toBig(agentIdHex);
+  const vaultBalWei = toBig(vaultBalHex);
+  const onChainEligible = toBig(isEligibleHex) !== 0n;
+  const stipendPaid = toBig(stipendPaidHex) !== 0n;
+  const stipendWei = toBig(stipendWeiHex);
+  const claimableUsdg6 = toBig(claimableUsdgHex);
+  const minClaimableUsdg6 = toBig(minClaimableHex);
 
   const strippedKeys = stripWorkerEnv ? Object.keys(buildStrippedWorkerEnv(process.env)) : null;
 
@@ -150,6 +171,11 @@ async function main() {
     stage0StipendVault: {
       address: stipendVault,
       balanceWei: vaultBalWei.toString(),
+      isEligible: onChainEligible,
+      stipendPaid,
+      stipendWei: stipendWei.toString(),
+      claimableUsdg6: claimableUsdg6.toString(),
+      minClaimableUsdg6: minClaimableUsdg6.toString(),
       eligibleByZeroEth: ethWei === 0n && vaultBalWei > 0n,
     },
     unsignedPayloads: buildBootstrapPayloads({ agentId, agentUri }),

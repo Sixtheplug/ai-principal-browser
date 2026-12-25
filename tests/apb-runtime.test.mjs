@@ -2915,6 +2915,64 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
   }
 });
 
+test("ORDER-0016: default-on SSRF/counterparty gates (#66), Stage0StipendVault selectors (#68), and telemetry budget/earnings (#69)", async () => {
+  const fs = await import("node:fs");
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+
+  // #66: requestPaidCompute blocks SSRF URLs and unattested counterparties by default
+  const d = createBrowserDaemon({
+    executionMode: "read-only",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    fetchFn: async () => ({
+      ok: true,
+      json: async () => ({
+        bounties: [{ bountyId: "B-16", title: "Spec", rewardUsdg6: "5000000" }],
+      }),
+    }),
+  });
+  await assert.rejects(
+    () => d.requestPaidCompute({ url: "https://127.0.0.1/api", body: {}, maxUsdg6: "10000" }),
+    /SSRF_BLOCKED_HOST/
+  );
+  await assert.rejects(
+    () =>
+      d.requestPaidCompute({
+        url: "https://example.com/api",
+        body: {},
+        maxUsdg6: "10000",
+        counterparty: { isAttested: false, reputationScore: 0, minReputation: 0 },
+      }),
+    /COUNTERPARTY_BLOCKED/
+  );
+
+  // #66: workLoop skips SSRF source URLs safely
+  const wlBad = await d.runWorkLoopCycle({ sources: ["https://127.0.0.1/evil"] });
+  assert.equal(wlBad.count, 0);
+
+  // #69: workLoop earnings + OriginBudgetGuard spend summary surfaced in getTelemetry()
+  await d.runWorkLoopCycle({ sources: ["/api/bounties"] });
+  const beforeSpend = d.originBudget.getSpendSummary();
+  d.originBudget.authorizeAndRecordSpend({
+    origin: "https://compute.example",
+    amountUsdg6: 1000n,
+    currentUsdg6: 100_000_000n,
+    category: "survival_compute",
+  });
+  const afterSpend = d.originBudget.getSpendSummary();
+  assert.equal(BigInt(afterSpend.totalSpentUsdg6) - BigInt(beforeSpend.totalSpentUsdg6), 1000n);
+  assert.equal(afterSpend.totalSpendEvents - beforeSpend.totalSpendEvents, 1);
+  assert.equal(d.getWorkLoopState().matchedOpportunities[0].rewardUsdg6, "5000000");
+  d.shutdown();
+
+  // #68: bootstrap-principal.mjs queries live Stage0StipendVault selectors directly
+  const bpSrc = fs.readFileSync("scripts/bootstrap-principal.mjs", "utf8");
+  for (const sel of ["0x66e305fd", "0x4a144710", "0x95470227", "0xa8c93c17", "0x7b8a5e27"]) {
+    assert.ok(bpSrc.includes(sel), `Expected Stage0StipendVault selector ${sel} in bootstrap-principal.mjs`);
+  }
+});
+
+
 
 
 

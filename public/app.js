@@ -158,6 +158,13 @@ async function refresh() {
   if (ssCountEl) ssCountEl.textContent = String(ssHist.length);
   const ssRootEl = document.getElementById("ss-root");
   if (ssRootEl) ssRootEl.textContent = latestSs ? shortHash(latestSs.stateRoot || latestSs.auditRoot) : "—";
+  const budget = data.budget || {};
+  const wlEarnEl = document.getElementById("wl-earnings");
+  if (wlEarnEl) wlEarnEl.textContent = String(wl.merchantGrossUsdg6 || wl.totalMatchedRewardUsdg6 || "0");
+  const wlSpentEl = document.getElementById("wl-budget-spent");
+  if (wlSpentEl) wlSpentEl.textContent = String(budget.totalSpentUsdg6 || "0");
+  const wlCapexEl = document.getElementById("wl-capex");
+  if (wlCapexEl) wlCapexEl.textContent = String(budget.ownershipCapexUsdg6 || "0");
   const wlBody = document.querySelector("#workloop-table tbody");
   if (wlBody) {
     wlBody.innerHTML = wlOpps.length

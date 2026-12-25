@@ -580,7 +580,19 @@ export function createBrowserDaemon({
     inclusionTimeoutMs = 12_000,
     budgetGuard = originBudget,
     currentUsdg6 = null,
+    skipSsrfCheck = false,
+    counterparty = null,
+    skipCounterpartyCheck = false,
   } = {}) {
+    if (!skipSsrfCheck && typeof url === "string" && url.startsWith("https://")) {
+      await resolveOmniboxUri(url, { skipDnsCheck: customFetch !== fetch });
+    }
+    if (!skipCounterpartyCheck && counterparty && typeof counterparty === "object") {
+      const verdict = evaluateCounterparty(counterparty);
+      if (!verdict.allowed) {
+        throw new Error(`COUNTERPARTY_BLOCKED:${verdict.reasons.join(",")}`);
+      }
+    }
     const effectiveCurrentUsdg6 =
       currentUsdg6 !== null && currentUsdg6 !== undefined
         ? BigInt(currentUsdg6)
@@ -827,7 +839,15 @@ export function createBrowserDaemon({
         trybotIsolated: true,
       },
       unitEconomics: x402.getUnitEconomics(),
-      workLoop: { ...workLoopState },
+      budget: originBudget.getSpendSummary(),
+      workLoop: {
+        ...workLoopState,
+        totalMatchedRewardUsdg6: (workLoopState.matchedOpportunities || [])
+          .reduce((acc, o) => acc + (o?.rewardUsdg6 && /^\d+$/.test(String(o.rewardUsdg6)) ? BigInt(o.rewardUsdg6) : 0n), 0n)
+          .toString(),
+        merchantGrossUsdg6: merchant.totalGrossUnits.toString(),
+        merchantTreasuryFeeUsdg6: merchant.totalTreasuryFeeUnits.toString(),
+      },
       stateSyncHistory: [...stateSyncHistory],
       auditChain: devtools.verifyChain(),
       decisionStream: devtools.recent(25),
@@ -1058,6 +1078,7 @@ export function createBrowserDaemon({
     sources = ["/api/bounties", "/api/jobs", "/api/rfq"],
     autoBid = false,
     autoBidHandler = null,
+    skipSsrfCheck = false,
   } = {}) {
     const matched = [];
     const seenIds = new Set();
@@ -1065,6 +1086,9 @@ export function createBrowserDaemon({
     for (const src of sources) {
       const fullUrl = src.startsWith("https://") ? src : `${baseUrl}${src}`;
       try {
+        if (!skipSsrfCheck && fullUrl.startsWith("https://")) {
+          await resolveOmniboxUri(fullUrl, { skipDnsCheck: fetchFn !== fetch });
+        }
         const res = await fetchFn(fullUrl, { method: "GET" });
         if (!res.ok) continue;
         const body = await res.json();
