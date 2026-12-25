@@ -2806,6 +2806,116 @@ test("ORDER-0014: x402 flat PAYMENT-REQUIRED header normalization (#59), default
   d.shutdown();
 });
 
+test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active target (#58), rejects all 4 purged supersededV310 targets (#62), and allows valid active calls", async () => {
+  const { fork } = await import("node:child_process");
+  const path = await import("node:path");
+  const workerPath = path.resolve("src/signer/signer-worker.mjs");
+  const child = fork(workerPath, [], {
+    env: {
+      PATH: process.env.PATH,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "11".repeat(32),
+      ROBINHOOD_RPC_URL: "https://rpc.mainnet.chain.robinhood.com",
+    },
+    stdio: ["pipe", "pipe", "pipe", "ipc"],
+  });
+  let seq = 0;
+  const sendWorker = (msg) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => reject(new Error("WORKER_TIMEOUT")), 5000);
+      const onMsg = (m) => {
+        if (m && m.id === id) {
+          clearTimeout(timer);
+          child.off("message", onMsg);
+          resolve(m);
+        }
+      };
+      child.on("message", onMsg);
+      child.send({ id, ...msg });
+    });
+
+  const activeTargets = [
+    "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe",
+    "0x18a0a42e554877602606c981f466e72919f1b072",
+    "0x29c2d5d592288ac73284e191a1396606ad1dd9a8",
+    "0x032276a8d8904ed1a7b6c90c87558cc362064f2c",
+    "0xe9e1955c822b847424af29771982f55715a93c6b",
+    "0xdff1b887181f516e4994464b3397daf7f730d989",
+    "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8",
+    "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce",
+    "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f",
+    "0x5923627786724b216080cd7946b1c7fec7908e4f",
+    "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad",
+    "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9",
+    "0x575a867c2c91274de650a21ed1d287da7dc2fb50",
+    "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1",
+    "0xe8bacff5f7d4f6dea502629363184023966b057f",
+    "0x250baacc9ea93fe166a00970e87bf05373214378",
+    "0x5a59d9ca990532277719160f0451a1e080f8bc50",
+    "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2",
+    "0x95a4023055d605ff095c5ae763b08e89c8592a5f",
+    "0x3dca380c19dec315a785e0701c95e99a61acc400",
+    "0x941bdd1aa614da9485e6236f6233232f73058614",
+    "0xbc6b81767e561a82a444e31c508a385b996ee679",
+    "0xbf110427c938752c1c20ef1268a3a151deebd1f0",
+    "0x589b211351aeeeb10e991a59a8247037ad5624a5",
+    "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069",
+    "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57",
+    "0xb784368541d014929c5d4e4d6d129cae624ab884",
+  ];
+  const purgedSuperseded = [
+    "0x1093270090fE80660ef64cF56742f1913a582AE4",
+    "0x95121415da93a36D619ee0d9b88032176d8711bb",
+    "0xCc0a7B146f42691eca0Cabe3BCfa71AA6bC9EC4d",
+    "0x47c9ee793c4BCE51eEb006Cd0507bb2248282486",
+  ];
+  try {
+    // #58: 0xdeadbeef MUST fail closed with WORKER_POLICY_SELECTOR_DENIED on every active target
+    for (const to of activeTargets) {
+      const res = await sendWorker({
+        type: "sign_and_send",
+        tx: { to, data: "0xdeadbeef" + "0".repeat(64), value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+        broadcast: false,
+      });
+      assert.equal(res.ok, false, `Expected 0xdeadbeef block on ${to}`);
+      assert.match(res.error, /WORKER_POLICY_SELECTOR_DENIED/, `Wrong error on ${to}: ${res.error}`);
+    }
+
+    // #62: All 4 purged supersededV310 addresses MUST fail closed with WORKER_POLICY_DENIED
+    for (const to of purgedSuperseded) {
+      const res = await sendWorker({
+        type: "sign_and_send",
+        tx: { to, data: "0x0e4603b8" + "0".repeat(64), value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+        broadcast: false,
+      });
+      assert.equal(res.ok, false, `Expected purged target block on ${to}`);
+      assert.match(res.error, /WORKER_POLICY_DENIED/, `Wrong error on purged ${to}: ${res.error}`);
+    }
+
+    // Active canonical call still passes (ERC8004ReputationRegistry.postFeedback 0x0e4603b8)
+    const okRep = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0xbf110427c938752c1c20ef1268a3a151deebd1f0",
+        data: "0x0e4603b8" + "0".repeat(128),
+        value: "0",
+        chainId: 4663,
+        nonce: 0,
+        gasLimit: "100000",
+        maxFeePerGas: "30000000",
+        maxPriorityFeePerGas: "0",
+      },
+      broadcast: false,
+    });
+    assert.equal(okRep.ok, true, `Expected active ReputationRegistry allow, got ${okRep.error}`);
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+
+
 
 
 

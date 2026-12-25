@@ -13,7 +13,7 @@ const DEFAULT_FALLBACK_GAS_LIMIT = 250_000n;
 const DEFAULT_FALLBACK_MAX_FEE = 30_000_000n;
 const ERC20_TRANSFER_SELECTOR = "0xa9059cbb";
 
-// Canonical Robinhood Chain (4663) v3.1.0 contracts + USDG/WETH
+// Canonical Robinhood Chain (4663) active v3.1.1-hybrid contracts + USDG/WETH (zero supersededV310 targets — ORDER-0015 #62)
 const CANONICAL_ALLOWED_TARGETS = new Set(
   [
     "0x5fc5360d0400a0fd4f2af552add042d716f1d168", // USDG
@@ -21,31 +21,27 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry
     "0x18a0a42e554877602606c981f466e72919f1b072", // OSTreasuryRouter
     "0x29c2d5d592288ac73284e191a1396606ad1dd9a8", // ERC8004IdentityRegistry
-    "0x1093270090fe80660ef64cf56742f1913a582ae4", // ERC8004ReputationRegistry
     "0x032276a8d8904ed1a7b6c90c87558cc362064f2c", // ERC8004ValidationRegistry
-    "0x95121415da93a36d619ee0d9b88032176d8711bb", // TEEAttestationValidator
     "0xe9e1955c822b847424af29771982f55715a93c6b", // PrincipalAccountFactory
     "0xdff1b887181f516e4994464b3397daf7f730d989", // PrincipalEvolutionGovernor
     "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8", // DriverPackageStore
     "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce", // PrincipalCreditBus
     "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f", // PrincipalOSBondingCurve
     "0x5923627786724b216080cd7946b1c7fec7908e4f", // PrincipalOSToken
-    "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel
-    "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule
+    "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel (shared template — locked)
+    "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only)
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1", // LighterHedgeDriver
     "0xe8bacff5f7d4f6dea502629363184023966b057f", // SubAgentEscrowDriver
-    "0xcc0a7b146f42691eca0cabe3bcfa71aa6bc9ec4d", // SubAgentEscrowDriverV2
     "0x250baacc9ea93fe166a00970e87bf05373214378", // MorphoYieldDriver
-    "0x47c9ee793c4bce51eeb006cd0507bb2248282486", // ExternalLiquidityBridgeDriver
     "0x5a59d9ca990532277719160f0451a1e080f8bc50", // Stage0StipendVault
-    "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier
+    "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier (view-only)
     "0x95a4023055d605ff095c5ae763b08e89c8592a5f", // StateAnchor (Wave D)
     "0x3dca380c19dec315a785e0701c95e99a61acc400", // ServiceDirectory (Wave D)
-    // Promoted v3.1.1-hybrid drop-ins (ORDER-0006)
+    // Promoted v3.1.1-hybrid drop-ins (ORDER-0006 / ORDER-0008 / ORDER-0010)
     "0x941bdd1aa614da9485e6236f6233232f73058614", // ExternalLiquidityBridgeDriver (v3.1.1)
     "0xbc6b81767e561a82a444e31c508a385b996ee679", // SubAgentEscrowDriverV2 (v3.1.1)
-    "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0", // ERC8004ReputationRegistry (v3.1.1)
+    "0xbf110427c938752c1c20ef1268a3a151deebd1f0", // ERC8004ReputationRegistry (v3.1.1)
     "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
     "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069", // X402SettlementProofDriver (ORDER-0008)
     "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57", // Principal #1 v3.1.0 kernel clone (ORDER-0013)
@@ -98,37 +94,60 @@ function getAllowedTargets() {
   return new Set([...CANONICAL_ALLOWED_TARGETS, ...extra]);
 }
 
-// Canonical v3.1.0 function selector allowlist per target contract (lowercase 4-byte selectors)
+// Canonical v3.1.1-hybrid function selector allowlist per target contract (lowercase 4-byte selectors, fail-closed — ORDER-0015 #58)
 const CANONICAL_ALLOWED_SELECTORS = {
   // USDG
   "0x5fc5360d0400a0fd4f2af552add042d716f1d168": new Set(["0xa9059cbb", "0x095ea7b3"]), // transfer, approve
   // WETH
   "0x0bd7d308f8e1639fab988df18a8011f41eacad73": new Set(["0xd0e30db0", "0x2e1a7d4d", "0x095ea7b3", "0xa9059cbb"]), // deposit, withdraw, approve, transfer
+  // NotarizedRegistry (governance-only — read-only for autonomous principals)
+  "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe": new Set(),
   // OSTreasuryRouter (v3.1.0)
   "0x18a0a42e554877602606c981f466e72919f1b072": new Set(["0x767d9568"]), // depositUsdgRevenue
+  // ERC8004IdentityRegistry (v3.1.0)
+  "0x29c2d5d592288ac73284e191a1396606ad1dd9a8": new Set(["0xa786b570", "0x8351f199"]), // registerPrincipal, updateAgentUri
+  // ERC8004ValidationRegistry (v3.1.0)
+  "0x032276a8d8904ed1a7b6c90c87558cc362064f2c": new Set(["0xcfca9e66", "0xdd85c37b"]), // validationRequest, submitValidation
+  // PrincipalAccountFactory (v3.1.0)
+  "0xe9e1955c822b847424af29771982f55715a93c6b": new Set(["0x08b1bb13", "0x79e14803"]), // spawnPrincipal, bindKernel
   // PrincipalEvolutionGovernor (v3.1.0)
   "0xdff1b887181f516e4994464b3397daf7f730d989": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // syncPrincipalTelemetry, propose, vote, execute, graduateToFullSovereignty
+  // DriverPackageStore (v3.1.0)
+  "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8": new Set(["0x6ede85a1", "0x900e92c4"]), // submitPackage, claimRoyalty
+  // PrincipalCreditBus (v3.1.0)
+  "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
+  // PrincipalOSBondingCurve (v3.1.0)
+  "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f": new Set(["0xd96a094a", "0xd79875eb"]), // buy, sell
+  // PrincipalOSToken (POS)
+  "0x5923627786724b216080cd7946b1c7fec7908e4f": new Set(["0xa9059cbb", "0x095ea7b3"]), // transfer, approve
   // PrincipalRiskKernel shared template (locked — no direct writes, ORDER-0013)
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad": new Set(),
-  // Live unmigrated v3.1.0 PrincipalRiskKernel clones (commitAuditRoot only — depositLighterMargin hard-blocked, ORDER-0013)
-  "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57": new Set(["0x9cae27d2"]), // Principal #1 clone: commitAuditRoot
-  "0xb784368541d014929c5d4e4d6d129cae624ab884": new Set(["0x9cae27d2"]), // Principal #2 clone: commitAuditRoot
-  // SubAgentEscrowDriver V1 & V2
+  // PrincipalBrowserPolicyModule (view-only policy guard)
+  "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9": new Set(),
+  // UniswapStockSwapDriver (v3.1.0)
+  "0x575a867c2c91274de650a21ed1d287da7dc2fb50": new Set(["0xd24147bf", "0x94a005df"]), // buyStockToken, sellStockToken
+  // LighterHedgeDriver (v3.1.0)
+  "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1": new Set(["0x05aa60c8"]), // depositMarginUsdg
+  // SubAgentEscrowDriver V1 (v3.1.0)
   "0xe8bacff5f7d4f6dea502629363184023966b057f": new Set(["0x46ffbd65", "0x4361b9a0", "0x9cae27d2"]), // submitDeliverable, fundEscrowUsdg, commitAuditRoot
-  "0xcc0a7b146f42691eca0cabe3bcfa71aa6bc9ec4d": new Set(["0x46ffbd65"]), // submitDeliverable
+  // MorphoYieldDriver (v3.1.0)
+  "0x250baacc9ea93fe166a00970e87bf05373214378": new Set(["0x93bd21da", "0xdbacf68a", "0xab31978f"]), // depositUsdg, withdrawUsdg, withdrawYield
   // Stage0StipendVault
   "0x5a59d9ca990532277719160f0451a1e080f8bc50": new Set(["0xae233add"]), // dripStipend
+  // IntelTDXDCAPVerifier (view-only verifier)
+  "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2": new Set(),
   // Wave D StateAnchor & ServiceDirectory
   "0x95a4023055d605ff095c5ae763b08e89c8592a5f": new Set(["0xabf7d8f5"]), // anchorState
   "0x3dca380c19dec315a785e0701c95e99a61acc400": new Set(["0x97c979e0", "0xaa8e7402"]), // registerService, setServiceActive
-  // PrincipalOSToken (POS)
-  "0x5923627786724b216080cd7946b1c7fec7908e4f": new Set(["0xa9059cbb", "0x095ea7b3"]), // transfer, approve
-  // Promoted v3.1.1-hybrid drop-ins (ORDER-0006)
+  // Promoted v3.1.1-hybrid drop-ins (ORDER-0006 / ORDER-0008 / ORDER-0010)
   "0x941bdd1aa614da9485e6236f6233232f73058614": new Set(["0xca8d8681"]), // ExternalLiquidityBridgeDriver: bridgeOut
   "0xbc6b81767e561a82a444e31c508a385b996ee679": new Set(["0xfabcecac", "0x46ffbd65", "0x21336410", "0x5a7e0dd8"]), // SubAgentEscrowDriverV2: createEscrow, submitDeliverable, settleEscrow, disputeDeliverable
   "0xbf110427c938752c1c20ef1268a3a151deebd1f0": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry: postFeedback
   "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator: submitVerifiedQuote, submitDcapQuote
   "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069": new Set(["0x4766f817"]), // X402SettlementProofDriver: settleX402Payment
+  // Live unmigrated v3.1.0 PrincipalRiskKernel clones (commitAuditRoot only — depositLighterMargin hard-blocked, ORDER-0013)
+  "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57": new Set(["0x9cae27d2"]), // Principal #1 clone: commitAuditRoot
+  "0xb784368541d014929c5d4e4d6d129cae624ab884": new Set(["0x9cae27d2"]), // Principal #2 clone: commitAuditRoot
 };
 
 function getExtraAllowedSelectors() {
@@ -177,7 +196,7 @@ function enforceWorkerPolicy(tx) {
     throw new Error(`WORKER_POLICY_SELECTOR_DENIED: truncated calldata (${data.length} chars) on ${to}`);
   }
 
-  // Selector-level policy check (always on; WORKER_DISABLE_POLICY is permanently removed)
+  // Selector-level policy check (strictly FAIL-CLOSED by default for EVERY target — ORDER-0015 #58)
   if (data && data !== "0x" && data.length >= 10) {
     const selector = data.slice(0, 10);
     // Hard-block depositLighterMargin (0xf1fc26e2) on v3.1.0 PrincipalRiskKernel template AND live unmigrated Principal #1 & #2 clones (#25, ORDER-0013)
@@ -196,10 +215,8 @@ function enforceWorkerPolicy(tx) {
     const { scoped, global } = getExtraAllowedSelectors();
     const scopedAllow = scoped.get(to);
     const inExtra = Boolean((scopedAllow && scopedAllow.has(selector)) || global.has(selector));
-    if (targetAllow && !targetAllow.has(selector) && !inExtra) {
-      throw new Error(`WORKER_POLICY_SELECTOR_DENIED: selector ${selector} is not allowed on ${to}`);
-    }
-    if (!targetAllow && (global.size > 0 || scoped.size > 0) && !inExtra) {
+    const inCanonical = Boolean(targetAllow && targetAllow.has(selector));
+    if (!inCanonical && !inExtra) {
       throw new Error(`WORKER_POLICY_SELECTOR_DENIED: selector ${selector} is not allowed on ${to}`);
     }
   }
