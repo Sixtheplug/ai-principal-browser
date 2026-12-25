@@ -27,16 +27,22 @@ export function evaluateCounterparty({
     reasons.push("CREDIT_DEFAULTED");
   }
 
-  const rep = Number(reputationScore);
-  const minRep = Number(minReputation);
-  if (Number.isFinite(minRep) && minRep > 0 && !Number.isFinite(rep)) {
+  const isValidNum = (v) =>
+    v !== null && v !== undefined && typeof v !== "boolean" && v !== "" && Number.isFinite(Number(v));
+
+  if (!isValidNum(reputationScore)) {
     blocked = true;
     reasons.push("INVALID_REPUTATION_SCORE");
-  } else if (Number.isFinite(rep) && Number.isFinite(minRep) && rep < minRep) {
+  } else if (!isValidNum(minReputation)) {
     blocked = true;
-    reasons.push(`REPUTATION_BELOW_MIN:${rep}<${minRep}`);
-  } else if (Number.isFinite(rep) && rep === 0 && minRep <= 0 && !blocked) {
-    // Zero reputation is allowed when minReputation <= 0, but note neutral state cleanly
+    reasons.push("INVALID_MIN_REPUTATION");
+  } else {
+    const rep = Number(reputationScore);
+    const minRep = Number(minReputation);
+    if (rep < minRep) {
+      blocked = true;
+      reasons.push(`REPUTATION_BELOW_MIN:${rep}<${minRep}`);
+    }
   }
 
   if (blocked) {

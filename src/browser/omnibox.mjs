@@ -23,7 +23,26 @@ function isPrivateOrLocalHostname(hostname) {
   if (ipType === 6) {
     if (h === "::1" || h === "::") return true;
     if (h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:")) return true;
-    if (h.startsWith("::ffff:") || h.startsWith("64:ff9b::")) return true;
+    if (h.startsWith("::ffff:") || h.startsWith("64:ff9b::") || h.startsWith("64:ff9b:1:")) return true;
+    // IPv4-compatible IPv6 (e.g. ::127.0.0.1 or ::7f00:1)
+    if (h.startsWith("::") && h !== "::1" && h !== "::") return true;
+    // 6to4 prefix (2002::/16) embedding private/loopback IPv4
+    if (h.startsWith("2002:")) {
+      const parts = h.split(":");
+      if (parts.length >= 3) {
+        const hi = parseInt(parts[1] || "0", 16);
+        const lo = parseInt(parts[2] || "0", 16);
+        if (Number.isFinite(hi) && Number.isFinite(lo)) {
+          const a = (hi >> 8) & 0xff;
+          const b = hi & 0xff;
+          if (a === 0 || a === 10 || a === 127) return true;
+          if (a === 169 && b === 254) return true;
+          if (a === 172 && b >= 16 && b <= 31) return true;
+          if (a === 192 && b === 168) return true;
+          if (a === 100 && b >= 64 && b <= 127) return true;
+        }
+      }
+    }
     return false;
   }
   return false;
@@ -89,11 +108,11 @@ function validateSafeUrl(rawUrl) {
  */
 export async function resolveOmniboxUri(
   uri,
-  { fetchDirectory, fetchPrincipalById, fetchMetadata, dnsLookup = null, enforceDnsCheck = false } = {}
+  { fetchDirectory, fetchPrincipalById, fetchMetadata, dnsLookup = null, enforceDnsCheck = true, skipDnsCheck = false } = {}
 ) {
   const raw = String(uri || "").trim();
   if (!raw) throw new Error("INVALID_OMNIBOX_URI: empty uri");
-  if ((enforceDnsCheck || dnsLookup) && raw.startsWith("https://")) {
+  if (!skipDnsCheck && (enforceDnsCheck || dnsLookup) && raw.startsWith("https://")) {
     await assertSafeResolvedHost(raw, { dnsLookup: dnsLookup || dnsLookupDefault });
   }
 

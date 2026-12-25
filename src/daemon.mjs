@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { fork } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -577,7 +578,13 @@ export function createBrowserDaemon({
     submitFn = null,
     waitInclusionFn = (txHash, timeoutMs) => pollSpotInclusion(txHash, timeoutMs),
     inclusionTimeoutMs = 12_000,
+    budgetGuard = originBudget,
+    currentUsdg6 = null,
   } = {}) {
+    const effectiveCurrentUsdg6 =
+      currentUsdg6 !== null && currentUsdg6 !== undefined
+        ? BigInt(currentUsdg6)
+        : BigInt(lastBalanceSheet?.usdg6 ?? maxUsdg6 ?? 0n);
     const isReceiptSuccess = (r) =>
       Boolean(r) && (r.status === "0x1" || r.status === 1 || r.status === 1n);
     const assertTxConfirmed = async (txHash, label) => {
@@ -625,7 +632,7 @@ export function createBrowserDaemon({
     };
 
     if (mode !== "live") {
-      const quoted = await callX402Compute({ url, body, maxUsdg6, expectedChainId: cfg.mainnet.chainId, fetchFn: customFetch });
+      const quoted = await callX402Compute({ url, body, maxUsdg6, expectedChainId: cfg.mainnet.chainId, fetchFn: customFetch, budgetGuard, currentUsdg6: effectiveCurrentUsdg6 });
       let unsignedSettlement = null;
       if (quoted.challenge) {
         try {
@@ -648,6 +655,8 @@ export function createBrowserDaemon({
       maxUsdg6,
       expectedChainId: cfg.mainnet.chainId,
       fetchFn: customFetch,
+      budgetGuard,
+      currentUsdg6: effectiveCurrentUsdg6,
       payFn: async (challenge) => {
         if (typeof preflightCheck === "function") {
           await preflightCheck(challenge);
@@ -988,28 +997,40 @@ export function createBrowserDaemon({
     agentIdOverride = agentId,
     stateObj = null,
     encryptionKeyHex = null,
-    harnessVersion = "3.1.0",
+    harnessVersion = "3.1.1-hybrid",
     contract = LIVE_STATE_ANCHOR_4663,
   } = {}) {
+    const effectiveAgentId = Number(agentIdOverride || 0);
+    const effectiveStateObj = stateObj || {
+      auditChain: devtools.verifyChain(),
+      atUtc: new Date().toISOString(),
+    };
+    const effectiveKeyHex = encryptionKeyHex || crypto.createHash("sha256")
+      .update(`principal-state-sync:${effectiveAgentId}:${effectiveStateObj.auditChain?.rootHash || "genesis"}`)
+      .digest("hex");
+    const bundle = createEncryptedStateBundle({
+      stateObj: effectiveStateObj,
+      encryptionKeyHex: effectiveKeyHex,
+      harnessVersion,
+    });
+    const encryptedCid = `ipfs://bafy${bundle.stateRoot.slice(2, 50)}`;
+    const calldata = buildAnchorStateCalldata({
+      agentId: effectiveAgentId,
+      stateRoot: bundle.stateRoot,
+      harnessHash: bundle.harnessHash,
+      encryptedCid,
+    });
     const entry = {
       atUtc: new Date().toISOString(),
       contract,
-      agentId: agentIdOverride,
+      agentId: effectiveAgentId,
       mode,
+      selector: "0xabf7d8f5",
+      stateRoot: bundle.stateRoot,
+      harnessHash: bundle.harnessHash,
+      encryptedCid,
+      calldata,
     };
-    if (stateObj && encryptionKeyHex) {
-      const bundle = createEncryptedStateBundle({ stateObj, encryptionKeyHex, harnessVersion });
-      const calldata = buildAnchorStateCalldata({
-        agentId: agentIdOverride || 0,
-        stateRoot: bundle.stateRoot,
-        harnessHash: bundle.harnessHash,
-        encryptedCid: `data:application/json;base64,${Buffer.from(JSON.stringify(bundle)).toString("base64")}`,
-      });
-      entry.stateRoot = bundle.stateRoot;
-      entry.calldata = calldata;
-    } else {
-      entry.auditRoot = devtools.buildCommitAuditRootPayload(contract).rootHash;
-    }
     stateSyncHistory.push(entry);
     if (stateSyncHistory.length > 25) stateSyncHistory.shift();
     return entry;
@@ -1036,8 +1057,11 @@ export function createBrowserDaemon({
     baseUrl = "https://www.autonomousprincipal.com",
     sources = ["/api/bounties", "/api/jobs", "/api/rfq"],
     autoBid = false,
+    autoBidHandler = null,
   } = {}) {
     const matched = [];
+    const seenIds = new Set();
+    const bids = [];
     for (const src of sources) {
       const fullUrl = src.startsWith("https://") ? src : `${baseUrl}${src}`;
       try {
@@ -1046,13 +1070,21 @@ export function createBrowserDaemon({
         const body = await res.json();
         const items = Array.isArray(body) ? body : (body.bounties || body.jobs || body.rfqs || []);
         for (const item of items.slice(0, 10)) {
-          matched.push({
+          const canonicalId = item.id || item.bountyId || item.jobId || item.nonce || null;
+          if (canonicalId && seenIds.has(String(canonicalId))) continue;
+          if (canonicalId) seenIds.add(String(canonicalId));
+          const opp = {
             source: src,
-            id: item.id || item.bountyId || item.jobId || item.nonce || null,
+            id: canonicalId,
             title: item.title || item.description || item.service || "opportunity",
             status: item.status || "OPEN",
             rewardUsdg6: item.rewardUsdg6 || item.amountUsdg6 || item.maxUsdg6 || null,
-          });
+          };
+          matched.push(opp);
+          if (autoBid && typeof autoBidHandler === "function") {
+            const bidResult = await autoBidHandler(opp, { submitBountyWork, createSignedJobRfq });
+            bids.push({ id: canonicalId, result: bidResult });
+          }
         }
       } catch {
         // skip unreachable source safely
@@ -1066,6 +1098,7 @@ export function createBrowserDaemon({
       polledAtUtc: workLoopState.lastPollAtUtc,
       count: matched.length,
       autoBid: workLoopState.autoBid,
+      bids,
       opportunities: matched,
     };
   }

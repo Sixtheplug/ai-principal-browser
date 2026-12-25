@@ -1826,6 +1826,7 @@ test("Feedback (2): requestPaidCompute awaits inclusion and rejects unmined/reve
         daemon.requestPaidCompute({
           url: challenge.resource.url,
           body: { prompt: "hi" },
+          currentUsdg6: "1000000",
           broadcast: true,
           submitFn: async () => `0x${String(txSeq++).padStart(64, "0")}`,
           waitInclusionFn: async () => null,
@@ -1837,6 +1838,7 @@ test("Feedback (2): requestPaidCompute awaits inclusion and rejects unmined/reve
         daemon.requestPaidCompute({
           url: challenge.resource.url,
           body: { prompt: "hi" },
+          currentUsdg6: "1000000",
           broadcast: true,
           submitFn: async () => `0x${String(txSeq++).padStart(64, "0")}`,
           waitInclusionFn: async (h) => ({ hash: h, status: "0x0" }),
@@ -2274,7 +2276,7 @@ test("Issues #36-#39 shipped features: atomic budget + DNS SSRF + stateSync loop
   };
   const d = createBrowserDaemon({ executionMode: "read-only", watchdogIntervalMs: 0, ledgerDbPath: ":memory:", fetchFn: mockWorkFetch });
   const syncEntry = await d.runStateSyncCycle({ agentIdOverride: 1 });
-  assert.ok(syncEntry.auditRoot);
+  assert.ok(syncEntry.stateRoot && syncEntry.selector === "0xabf7d8f5");
   assert.equal(d.getStateSyncHistory().length, 1);
 
   const wlRes = await d.runWorkLoopCycle({ sources: ["/api/bounties", "/api/jobs"], autoBid: false });
@@ -2689,6 +2691,121 @@ test("ORDER-0012 (2): runAuditRootAnchorCycle resolves valid per-principal clone
   assert.equal(rpcRes.payload.selector, "0x9cae27d2");
   assert.ok(rpcRes.payload.data.startsWith("0x9cae27d2"));
 });
+
+test("ORDER-0014: x402 flat PAYMENT-REQUIRED header normalization (#59), default discovery (#67), omnibox SSRF (#60), safe-browsing fail-closed (#61), bootstrap (#63/#68), stateSync (#66) & workLoop (#69)", async () => {
+  const { callX402Compute, discoverX402Providers, encodeX402Header } = await import("../src/rails/x402-compute-client.mjs");
+  const { resolveOmniboxUri } = await import("../src/browser/omnibox.mjs");
+  const { evaluateCounterparty } = await import("../src/browser/safe-browsing.mjs");
+  const { buildBootstrapPayloads } = await import("../scripts/bootstrap-principal.mjs");
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+
+  // #59: flat hosted PAYMENT-REQUIRED header shape normalizes identically to v2
+  const flatHeader = encodeX402Header({
+    x402Version: 2,
+    network: "eip155:4663",
+    asset: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+    payTo: "0x5fFD27d236441190a93D7E8435bb21000b56b7be",
+    osTreasury: "0x18A0a42E554877602606c981F466E72919F1B072",
+    amountUsdg6: "10000",
+    splits: { principalNetUsdg6: "9700", osTreasuryUsdg6: "300" },
+  });
+  const x402Quote = await callX402Compute({
+    url: "https://www.autonomousprincipal.com/api/x402/market-snapshot",
+    body: {},
+    maxUsdg6: "20000",
+    fetchFn: async () => ({
+      status: 402,
+      headers: { get: (k) => (k.toLowerCase() === "payment-required" ? flatHeader : null) },
+      clone: () => ({ json: async () => ({}) }),
+    }),
+  });
+  assert.equal(x402Quote.challenge.amount, "10000");
+  assert.equal(x402Quote.challenge.splits.principal.amount, "9700");
+  assert.equal(x402Quote.challenge.splits.osTreasury.amount, "300");
+
+  // #67: discoverX402Providers uses built-in default directory reader when fetchDirectoryFn omitted
+  const discovered = await discoverX402Providers({
+    serviceType: "market-snapshot",
+    fetchFn: async () => ({
+      ok: true,
+      json: async () => ({
+        services: {
+          "market-snapshot": { service: "market-snapshot", amountUsdg6: "10000" },
+        },
+      }),
+    }),
+  });
+  assert.equal(discovered.length, 1);
+  assert.equal(discovered[0].priceUsdg6, "10000");
+
+  // #60: IPv4-compatible IPv6, 6to4 private/loopback, and NAT64 local-use blocked
+  for (const badUrl of [
+    "https://[::127.0.0.1]/",
+    "https://[::7f00:1]/",
+    "https://[2002:7f00:1::]/",
+    "https://[64:ff9b:1::7f00:1]/",
+  ]) {
+    await assert.rejects(
+      () => resolveOmniboxUri(badUrl, { skipDnsCheck: true }),
+      /SSRF_BLOCKED_HOST/,
+      `Expected SSRF block for ${badUrl}`
+    );
+  }
+  // #60: DNS rebinding check is default-on unless skipDnsCheck: true
+  await assert.rejects(
+    () =>
+      resolveOmniboxUri("https://rebind.example.test/api", {
+        dnsLookup: async () => [{ address: "127.0.0.1", family: 4 }],
+      }),
+    /SSRF_BLOCKED_RESOLVED_IP/
+  );
+
+  // #61: safe-browsing fails closed on NaN, null, non-numeric regardless of minReputation === 0
+  for (const badScore of [NaN, null, "abc", Infinity]) {
+    const res = evaluateCounterparty({ isAttested: true, reputationScore: badScore, minReputation: 0 });
+    assert.equal(res.allowed, false, `Expected fail-closed for reputationScore=${String(badScore)}`);
+    assert.match(res.reasons.join(","), /INVALID_REPUTATION_SCORE/);
+  }
+  const badMin = evaluateCounterparty({ isAttested: true, reputationScore: 10, minReputation: NaN });
+  assert.equal(badMin.allowed, false);
+  assert.match(badMin.reasons.join(","), /INVALID_MIN_REPUTATION/);
+
+  // #63/#68: bootstrap-principal emits real ABI-encoded registerService (0x97c979e0)
+  const bp = buildBootstrapPayloads({ agentId: 1, agentUri: "https://example.com/agent.json" });
+  assert.equal(bp.serviceDirectory.selector, "0x97c979e0");
+  assert.ok(bp.serviceDirectory.data.startsWith("0x97c979e0"));
+  assert.ok(bp.identityRegistry.data.startsWith("0xf2c298be") || bp.identityRegistry.data.startsWith("0x"));
+
+  // #66/#69: daemon stateSync produces StateAnchor.anchorState (0xabf7d8f5); workLoop deduplicates & invokes autoBidHandler
+  const d = createBrowserDaemon({
+    executionMode: "read-only",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    agentId: 1,
+    fetchFn: async (u) => ({
+      ok: true,
+      json: async () =>
+        u.endsWith("/api/bounties")
+          ? { bounties: [{ bountyId: "BOUNTY-DRV-001", title: "Driver", rewardUsdg6: "15000000" }] }
+          : u.endsWith("/api/jobs")
+          ? { jobs: [{ jobId: "BOUNTY-DRV-001", title: "Driver Dup", rewardUsdg6: "15000000" }, { jobId: "JOB-001", title: "Telemetry", rewardUsdg6: "5000000" }] }
+          : { rfqs: [] },
+    }),
+  });
+  const syncEntry = await d.runStateSyncCycle();
+  assert.equal(syncEntry.selector, "0xabf7d8f5");
+  assert.ok(syncEntry.stateRoot && syncEntry.stateRoot !== "0x" + "0".repeat(64));
+  assert.ok(syncEntry.calldata.data.startsWith("0xabf7d8f5"));
+
+  const wl = await d.runWorkLoopCycle({
+    autoBid: true,
+    autoBidHandler: async (opp) => ({ bidOn: opp.id }),
+  });
+  assert.equal(wl.count, 2); // deduplicated BOUNTY-DRV-001
+  assert.equal(wl.bids.length, 2);
+  d.shutdown();
+});
+
 
 
 
