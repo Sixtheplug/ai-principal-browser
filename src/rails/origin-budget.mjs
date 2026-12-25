@@ -127,7 +127,7 @@ export class OriginBudgetGuard {
     };
   }
 
-  authorizeAndRecordSpend({ origin, amountUsdg6, currentUsdg6, category = "operating" } = {}) {
+  _assertSpendAllowed({ origin, amountUsdg6, currentUsdg6, category = "operating" } = {}) {
     const normOrigin = normalizeOrigin(origin);
     const amount = toBigInt(amountUsdg6, "AMOUNT_USDG6");
     const current = toBigInt(currentUsdg6, "CURRENT_USDG6");
@@ -144,7 +144,6 @@ export class OriginBudgetGuard {
       throw new Error(`INVALID_SPEND_CATEGORY:${cat}`);
     }
 
-    // 1. Per-origin rolling hourly USDG spend cap
     const hourlySpent = this.getHourlySpendForOrigin(normOrigin);
     if (hourlySpent + amount > this.maxPerOriginHourlyUsdg6) {
       throw new Error(
@@ -152,7 +151,6 @@ export class OriginBudgetGuard {
       );
     }
 
-    // 2. Category-specific three-bucket enforcement
     if (cat === "ownership_acquisition") {
       if (amount > ownershipCapex) {
         throw new Error(
@@ -162,7 +160,6 @@ export class OriginBudgetGuard {
       if (amount > current) {
         throw new Error(`INSUFFICIENT_BALANCE: requested=${amount} current=${current}`);
       }
-      this._setOwnershipCapex(ownershipCapex - amount);
     } else if (cat === "survival_compute") {
       if (current < amount || current - amount < ownershipCapex) {
         throw new Error(
@@ -170,7 +167,6 @@ export class OriginBudgetGuard {
         );
       }
     } else {
-      // operating / trading
       if (current < amount || current - amount < ownershipCapex) {
         throw new Error(
           `OWNERSHIP_CAPEX_LOCKED: ${cat} cannot draw down ownership_capex (${ownershipCapex})`
@@ -183,17 +179,46 @@ export class OriginBudgetGuard {
       }
     }
 
-    this.db
-      .prepare("INSERT INTO spend_events (origin, category, amount_usdg6, ts_ms) VALUES (?, ?, ?, ?)")
-      .run(normOrigin, cat, amount.toString(), this.nowFn());
+    return { normOrigin, amount, current, ownershipCapex, cat };
+  }
 
+  checkSpendAuthorized(params = {}) {
+    const { normOrigin, amount, current, cat } = this._assertSpendAllowed(params);
     return {
       authorized: true,
       origin: normOrigin,
       category: cat,
       amountUsdg6: amount,
-      snapshot: this.getAllocationSnapshot(current >= amount ? current - amount : 0n),
+      snapshot: this.getAllocationSnapshot(current),
     };
+  }
+
+  authorizeAndRecordSpend(params = {}) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const { normOrigin, amount, current, ownershipCapex, cat } = this._assertSpendAllowed(params);
+      if (cat === "ownership_acquisition") {
+        this._setOwnershipCapex(ownershipCapex - amount);
+      }
+      this.db
+        .prepare("INSERT INTO spend_events (origin, category, amount_usdg6, ts_ms) VALUES (?, ?, ?, ?)")
+        .run(normOrigin, cat, amount.toString(), this.nowFn());
+      this.db.exec("COMMIT");
+      return {
+        authorized: true,
+        origin: normOrigin,
+        category: cat,
+        amountUsdg6: amount,
+        snapshot: this.getAllocationSnapshot(current >= amount ? current - amount : 0n),
+      };
+    } catch (err) {
+      try { this.db.exec("ROLLBACK"); } catch {}
+      throw err;
+    }
+  }
+
+  recordConfirmedSpend(params = {}) {
+    return this.authorizeAndRecordSpend(params);
   }
 
   close() {

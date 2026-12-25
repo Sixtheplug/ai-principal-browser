@@ -1,4 +1,5 @@
 import net from "node:net";
+import { lookup as dnsLookupDefault } from "node:dns/promises";
 
 const MAX_DATA_URI_BYTES = 16 * 1024;
 
@@ -26,6 +27,21 @@ function isPrivateOrLocalHostname(hostname) {
     return false;
   }
   return false;
+}
+
+export async function assertSafeResolvedHost(rawUrl, { dnsLookup = dnsLookupDefault } = {}) {
+  const validated = validateSafeUrl(rawUrl);
+  if (validated.scheme !== "https") return validated;
+  const host = new URL(validated.target).hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  if (net.isIP(host) !== 0) return validated;
+  const records = await dnsLookup(host, { all: true, verbatim: true });
+  for (const rec of Array.isArray(records) ? records : [records]) {
+    const addr = rec?.address;
+    if (addr && isPrivateOrLocalHostname(addr)) {
+      throw new Error(`SSRF_BLOCKED_RESOLVED_IP:${host}->${addr}`);
+    }
+  }
+  return { ...validated, resolvedIps: (Array.isArray(records) ? records : [records]).map((r) => r?.address).filter(Boolean) };
 }
 
 function validateSafeUrl(rawUrl) {
@@ -73,10 +89,13 @@ function validateSafeUrl(rawUrl) {
  */
 export async function resolveOmniboxUri(
   uri,
-  { fetchDirectory, fetchPrincipalById, fetchMetadata } = {}
+  { fetchDirectory, fetchPrincipalById, fetchMetadata, dnsLookup = null, enforceDnsCheck = false } = {}
 ) {
   const raw = String(uri || "").trim();
   if (!raw) throw new Error("INVALID_OMNIBOX_URI: empty uri");
+  if ((enforceDnsCheck || dnsLookup) && raw.startsWith("https://")) {
+    await assertSafeResolvedHost(raw, { dnsLookup: dnsLookup || dnsLookupDefault });
+  }
 
   if (raw.startsWith("principal://")) {
     const idStr = raw.slice("principal://".length).replace(/\/+$/, "");

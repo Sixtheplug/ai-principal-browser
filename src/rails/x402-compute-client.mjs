@@ -110,10 +110,21 @@ export async function callX402Compute({
     return { response: firstRes, paymentReceipt: null, challenge };
   }
 
-  if (budgetGuard && typeof budgetGuard.authorizeAndRecordSpend === "function") {
-    const origin = new URL(url).origin;
+  const useDeferredRecord =
+    budgetGuard &&
+    typeof budgetGuard.checkSpendAuthorized === "function" &&
+    typeof budgetGuard.recordConfirmedSpend === "function";
+
+  if (useDeferredRecord) {
+    budgetGuard.checkSpendAuthorized({
+      origin: new URL(url).origin,
+      amountUsdg6: amount,
+      currentUsdg6,
+      category: spendCategory,
+    });
+  } else if (budgetGuard && typeof budgetGuard.authorizeAndRecordSpend === "function") {
     budgetGuard.authorizeAndRecordSpend({
-      origin,
+      origin: new URL(url).origin,
       amountUsdg6: amount,
       currentUsdg6,
       category: spendCategory,
@@ -132,6 +143,106 @@ export async function callX402Compute({
     body: serialized,
   });
 
+  if (useDeferredRecord && retryRes.ok) {
+    budgetGuard.recordConfirmedSpend({
+      origin: new URL(url).origin,
+      amountUsdg6: amount,
+      currentUsdg6,
+      category: spendCategory,
+    });
+  }
+
   const receipt = decodeX402Header(retryRes.headers.get("payment-response"));
   return { response: retryRes, paymentReceipt: receipt, challenge };
+}
+
+export const SERVICE_DIRECTORY_4663 = "0x3DcA380c19DEC315a785e0701C95e99A61acc400";
+
+/**
+ * Discovers active x402 peer providers matching `serviceType` within `maxPriceUsdg6`,
+ * ranked by lowest USDG6 price (with optional reputation filtering).
+ */
+export async function discoverX402Providers({
+  serviceType = "rpc",
+  maxPriceUsdg6 = null,
+  candidates = [],
+  fetchDirectoryFn = null,
+  minReputation = 0,
+  safeBrowsingCheck = null,
+} = {}) {
+  const rawList = Array.isArray(candidates) ? [...candidates] : [];
+  if (typeof fetchDirectoryFn === "function") {
+    const remote = await fetchDirectoryFn({ serviceType, directory: SERVICE_DIRECTORY_4663 });
+    if (Array.isArray(remote)) rawList.push(...remote);
+  }
+  const maxCap = maxPriceUsdg6 !== null && maxPriceUsdg6 !== undefined ? BigInt(maxPriceUsdg6) : null;
+  const filtered = [];
+  for (const p of rawList) {
+    if (!p || !p.url) continue;
+    const svc = String(p.serviceType || p.service || "").toLowerCase();
+    if (serviceType && svc && svc !== String(serviceType).toLowerCase()) continue;
+    const price = BigInt(p.priceUsdg6 ?? p.amountUsdg6 ?? "0");
+    if (maxCap !== null && price > maxCap) continue;
+    if (typeof safeBrowsingCheck === "function") {
+      const check = safeBrowsingCheck({
+        isAttested: p.isAttested,
+        reputationScore: p.reputationScore ?? 0,
+        creditDefaulted: p.creditDefaulted ?? false,
+        minReputation,
+      });
+      if (!check.allowed) continue;
+    }
+    filtered.push({ ...p, priceUsdg6: price.toString() });
+  }
+  filtered.sort((a, b) => {
+    const pa = BigInt(a.priceUsdg6);
+    const pb = BigInt(b.priceUsdg6);
+    return pa < pb ? -1 : pa > pb ? 1 : 0;
+  });
+  return filtered;
+}
+
+/**
+ * Calls the lowest-priced discovered x402 provider matching `serviceType` with
+ * automatic failover across competing sovereign peers.
+ */
+export async function callX402Service({
+  serviceType = "rpc",
+  maxPriceUsdg6 = "10000",
+  candidates = [],
+  fetchDirectoryFn = null,
+  failover = true,
+  minReputation = 0,
+  safeBrowsingCheck = null,
+  ...computeOpts
+} = {}) {
+  const ranked = await discoverX402Providers({
+    serviceType,
+    maxPriceUsdg6,
+    candidates,
+    fetchDirectoryFn,
+    minReputation,
+    safeBrowsingCheck,
+  });
+  if (ranked.length === 0) {
+    throw new Error(`NO_X402_PROVIDER_FOUND:${serviceType}`);
+  }
+  const attempts = [];
+  const list = failover ? ranked : [ranked[0]];
+  for (const provider of list) {
+    try {
+      const res = await callX402Compute({
+        ...computeOpts,
+        url: provider.url,
+        maxUsdg6: maxPriceUsdg6,
+      });
+      if (res.response && res.response.ok) {
+        return { ...res, provider, attempts };
+      }
+      attempts.push({ url: provider.url, status: res.response?.status ?? null });
+    } catch (err) {
+      attempts.push({ url: provider.url, error: err?.message || String(err) });
+    }
+  }
+  throw new Error(`ALL_X402_PROVIDERS_FAILED:${serviceType}:${JSON.stringify(attempts)}`);
 }

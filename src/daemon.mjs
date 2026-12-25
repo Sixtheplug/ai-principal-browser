@@ -17,7 +17,12 @@ import {
 import { createGlassServer } from "./glass/server.mjs";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "./state/ledger.mjs";
 import { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663, CANONICAL_USDG_4663 } from "./rails/x402-merchant.mjs";
-import { callX402Compute } from "./rails/x402-compute-client.mjs";
+import {
+  callX402Compute,
+  callX402Service,
+  discoverX402Providers,
+  SERVICE_DIRECTORY_4663,
+} from "./rails/x402-compute-client.mjs";
 import { createSignedRfq, verifySignedRfq } from "./rails/x402-rfq.mjs";
 import { ExtensionRegistry } from "./rails/extension-sdk.mjs";
 import {
@@ -26,7 +31,7 @@ import {
   signTrybotReceipt,
   buildBountySubmissionPayload,
 } from "./evolution/extension-loop.mjs";
-import { resolveOmniboxUri } from "./browser/omnibox.mjs";
+import { resolveOmniboxUri, assertSafeResolvedHost } from "./browser/omnibox.mjs";
 import { evaluateCounterparty } from "./browser/safe-browsing.mjs";
 import { OriginBudgetGuard } from "./rails/origin-budget.mjs";
 import {
@@ -804,6 +809,8 @@ export function createBrowserDaemon({
         trybotIsolated: true,
       },
       unitEconomics: x402.getUnitEconomics(),
+      workLoop: { ...workLoopState },
+      stateSyncHistory: [...stateSyncHistory],
       auditChain: devtools.verifyChain(),
       decisionStream: devtools.recent(25),
     };
@@ -923,9 +930,129 @@ export function createBrowserDaemon({
     return verifySignedRfq(envelope, opts);
   }
 
+  let stateSyncTimer = null;
+  const stateSyncHistory = [];
+  let workLoopTimer = null;
+  const workLoopState = {
+    enabled: false,
+    autoBid: false,
+    sources: [],
+    lastPollAtUtc: null,
+    matchedOpportunities: [],
+  };
+
+  async function runStateSyncCycle({
+    agentIdOverride = agentId,
+    stateObj = null,
+    encryptionKeyHex = null,
+    harnessVersion = "3.1.0",
+    contract = LIVE_STATE_ANCHOR_4663,
+  } = {}) {
+    const entry = {
+      atUtc: new Date().toISOString(),
+      contract,
+      agentId: agentIdOverride,
+      mode,
+    };
+    if (stateObj && encryptionKeyHex) {
+      const bundle = createEncryptedStateBundle({ stateObj, encryptionKeyHex, harnessVersion });
+      const calldata = buildAnchorStateCalldata({
+        agentId: agentIdOverride || 0,
+        stateRoot: bundle.stateRoot,
+        harnessHash: bundle.harnessHash,
+        encryptedCid: `data:application/json;base64,${Buffer.from(JSON.stringify(bundle)).toString("base64")}`,
+      });
+      entry.stateRoot = bundle.stateRoot;
+      entry.calldata = calldata;
+    } else {
+      entry.auditRoot = devtools.buildCommitAuditRootPayload(contract).rootHash;
+    }
+    stateSyncHistory.push(entry);
+    if (stateSyncHistory.length > 25) stateSyncHistory.shift();
+    return entry;
+  }
+
+  function startStateSyncLoop({ intervalSec = 3600, ...opts } = {}) {
+    if (stateSyncTimer) return stateSyncTimer;
+    const ms = Math.max(1000, Number(intervalSec || 3600) * 1000);
+    stateSyncTimer = setInterval(() => {
+      runStateSyncCycle(opts).catch(() => {});
+    }, ms);
+    stateSyncTimer.unref?.();
+    return stateSyncTimer;
+  }
+
+  function stopStateSyncLoop() {
+    if (stateSyncTimer) {
+      clearInterval(stateSyncTimer);
+      stateSyncTimer = null;
+    }
+  }
+
+  async function runWorkLoopCycle({
+    baseUrl = "https://www.autonomousprincipal.com",
+    sources = ["/api/bounties", "/api/jobs", "/api/rfq"],
+    autoBid = false,
+  } = {}) {
+    const matched = [];
+    for (const src of sources) {
+      const fullUrl = src.startsWith("https://") ? src : `${baseUrl}${src}`;
+      try {
+        const res = await fetchFn(fullUrl, { method: "GET" });
+        if (!res.ok) continue;
+        const body = await res.json();
+        const items = Array.isArray(body) ? body : (body.bounties || body.jobs || body.rfqs || []);
+        for (const item of items.slice(0, 10)) {
+          matched.push({
+            source: src,
+            id: item.id || item.bountyId || item.jobId || item.nonce || null,
+            title: item.title || item.description || item.service || "opportunity",
+            status: item.status || "OPEN",
+            rewardUsdg6: item.rewardUsdg6 || item.amountUsdg6 || item.maxUsdg6 || null,
+          });
+        }
+      } catch {
+        // skip unreachable source safely
+      }
+    }
+    workLoopState.lastPollAtUtc = new Date().toISOString();
+    workLoopState.sources = [...sources];
+    workLoopState.autoBid = Boolean(autoBid);
+    workLoopState.matchedOpportunities = matched;
+    return {
+      polledAtUtc: workLoopState.lastPollAtUtc,
+      count: matched.length,
+      autoBid: workLoopState.autoBid,
+      opportunities: matched,
+    };
+  }
+
+  function enableWorkLoop({ pollIntervalSec = 300, sources = ["/api/bounties", "/api/jobs", "/api/rfq"], autoBid = false, baseUrl = "https://www.autonomousprincipal.com" } = {}) {
+    workLoopState.enabled = true;
+    workLoopState.autoBid = Boolean(autoBid);
+    workLoopState.sources = [...sources];
+    if (workLoopTimer) return workLoopTimer;
+    const ms = Math.max(1000, Number(pollIntervalSec || 300) * 1000);
+    workLoopTimer = setInterval(() => {
+      runWorkLoopCycle({ baseUrl, sources, autoBid }).catch(() => {});
+    }, ms);
+    workLoopTimer.unref?.();
+    return { enabled: true, pollIntervalSec, sources, autoBid: Boolean(autoBid) };
+  }
+
+  function stopWorkLoop() {
+    workLoopState.enabled = false;
+    if (workLoopTimer) {
+      clearInterval(workLoopTimer);
+      workLoopTimer = null;
+    }
+  }
+
   function shutdown() {
     stopWatchdog();
     stopAuditRootAnchorLoop();
+    stopStateSyncLoop();
+    stopWorkLoop();
     if (trybotWorker && !trybotWorker.killed) {
       trybotWorker.kill("SIGTERM");
       trybotWorker = null;
@@ -949,6 +1076,11 @@ export function createBrowserDaemon({
     } catch {
       // already closed
     }
+    try {
+      originBudget.close?.();
+    } catch {
+      // already closed
+    }
   }
 
   return {
@@ -958,12 +1090,28 @@ export function createBrowserDaemon({
     getSignerStatus,
     syncPrincipalTelemetry,
     requestPaidCompute,
+    callX402Service: (opts = {}) =>
+      callX402Service({
+        ...opts,
+        budgetGuard: opts.budgetGuard || originBudget,
+        safeBrowsingCheck: opts.safeBrowsingCheck || evaluateCounterparty,
+      }),
+    discoverX402Providers,
+    serviceDirectoryAddress: SERVICE_DIRECTORY_4663,
     dispatchSpotTx,
     submitLighterOrder,
     cancelLighterOrder,
     runAuditRootAnchorCycle,
     startAuditRootAnchorLoop,
     stopAuditRootAnchorLoop,
+    runStateSyncCycle,
+    startStateSyncLoop,
+    stopStateSyncLoop,
+    runWorkLoopCycle,
+    enableWorkLoop,
+    stopWorkLoop,
+    getWorkLoopState: () => ({ ...workLoopState }),
+    getStateSyncHistory: () => [...stateSyncHistory],
     submitBountyWork,
     createSignedJobRfq,
     verifySignedJobRfq,
@@ -986,6 +1134,7 @@ export function createBrowserDaemon({
     canary,
     originBudget,
     resolveOmniboxUri,
+    assertSafeResolvedHost,
     evaluateCounterparty,
     stateSync: {
       stateAnchorAddress: LIVE_STATE_ANCHOR_4663,

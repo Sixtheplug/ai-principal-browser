@@ -2179,3 +2179,97 @@ test("Issues #7-#14 & #16 regression: hardened signer-worker, omnibox, safe-brow
   }
 });
 
+test("Issues #36-#39 shipped features: atomic budget + DNS SSRF + stateSync loop, x402 discovery/failover, bootstrap-principal & workLoop", async () => {
+  const { OriginBudgetGuard } = await import("../src/rails/origin-budget.mjs");
+  const { assertSafeResolvedHost } = await import("../src/browser/omnibox.mjs");
+  const { discoverX402Providers, callX402Service } = await import("../src/rails/x402-compute-client.mjs");
+  const { derivePrincipalKeyInMemory } = await import("../scripts/bootstrap-principal.mjs");
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+
+  // #36a: Atomic SQLite OriginBudgetGuard pre-check + post-settlement commit
+  const guard = new OriginBudgetGuard({ budgetDbPath: ":memory:", maxPerOriginHourlyUsdg6: 100_000n });
+  const pre = guard.checkSpendAuthorized({
+    origin: "https://peer.example.com",
+    amountUsdg6: 25_000n,
+    currentUsdg6: 500_000n,
+    category: "survival_compute",
+  });
+  assert.equal(pre.authorized, true);
+  assert.equal(guard.getHourlySpendForOrigin("https://peer.example.com"), 0n);
+  guard.recordConfirmedSpend({
+    origin: "https://peer.example.com",
+    amountUsdg6: 25_000n,
+    currentUsdg6: 500_000n,
+    category: "survival_compute",
+  });
+  assert.equal(guard.getHourlySpendForOrigin("https://peer.example.com"), 25_000n);
+  guard.close();
+
+  // #36b: DNS-resolved IP SSRF block
+  await assert.rejects(
+    () =>
+      assertSafeResolvedHost("https://evil.example.com/api", {
+        dnsLookup: async () => [{ address: "127.0.0.1", family: 4 }],
+      }),
+    /SSRF_BLOCKED_RESOLVED_IP/
+  );
+  const okDns = await assertSafeResolvedHost("https://public.example.com/api", {
+    dnsLookup: async () => [{ address: "93.184.216.34", family: 4 }],
+  });
+  assert.deepEqual(okDns.resolvedIps, ["93.184.216.34"]);
+
+  // #37: ServiceDirectory discovery, price ranking, reputation filtering & automatic failover
+  const providers = await discoverX402Providers({
+    serviceType: "rpc",
+    maxPriceUsdg6: "10000",
+    candidates: [
+      { url: "https://expensive.example.com/v1/rpc", serviceType: "rpc", priceUsdg6: "9000" },
+      { url: "https://overcap.example.com/v1/rpc", serviceType: "rpc", priceUsdg6: "20000" },
+      { url: "https://cheap-down.example.com/v1/rpc", serviceType: "rpc", priceUsdg6: "5000" },
+    ],
+  });
+  assert.equal(providers.length, 2);
+  assert.equal(providers[0].url, "https://cheap-down.example.com/v1/rpc");
+
+  const calledUrls = [];
+  const svcOut = await callX402Service({
+    serviceType: "rpc",
+    maxPriceUsdg6: "10000",
+    candidates: providers,
+    failover: true,
+    fetchFn: async (u) => {
+      calledUrls.push(u);
+      if (u.includes("cheap-down")) return new Response("err", { status: 502 });
+      return new Response(JSON.stringify({ result: "0x1" }), { status: 200 });
+    },
+  });
+  assert.equal(svcOut.provider.url, "https://expensive.example.com/v1/rpc");
+  assert.equal(calledUrls.length, 2);
+
+  // #38: bootstrap-principal HKDF deterministic derivation in RAM (no private key exposed)
+  const k1 = derivePrincipalKeyInMemory("0x" + "ab".repeat(32));
+  const k2 = derivePrincipalKeyInMemory("0x" + "ab".repeat(32));
+  assert.equal(k1.address, k2.address);
+  assert.equal(k1.source, "hkdf-sha256-env-seed");
+  assert.equal(k1.privateKey, undefined);
+
+  // #36c & #39: daemon stateSync loop + workLoop over /api/bounties, /api/jobs, /api/rfq
+  const mockWorkFetch = async (u) => {
+    if (String(u).includes("/api/bounties")) {
+      return new Response(JSON.stringify({ bounties: [{ id: "B-1", title: "Audit", rewardUsdg6: "1000000" }] }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ jobs: [] }), { status: 200 });
+  };
+  const d = createBrowserDaemon({ executionMode: "read-only", watchdogIntervalMs: 0, ledgerDbPath: ":memory:", fetchFn: mockWorkFetch });
+  const syncEntry = await d.runStateSyncCycle({ agentIdOverride: 1 });
+  assert.ok(syncEntry.auditRoot);
+  assert.equal(d.getStateSyncHistory().length, 1);
+
+  const wlRes = await d.runWorkLoopCycle({ sources: ["/api/bounties", "/api/jobs"], autoBid: false });
+  assert.equal(wlRes.count, 1);
+  assert.equal(wlRes.opportunities[0].id, "B-1");
+  assert.equal(d.getWorkLoopState().matchedOpportunities.length, 1);
+  d.shutdown();
+});
+
+
