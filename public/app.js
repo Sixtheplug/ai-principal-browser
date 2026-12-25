@@ -143,6 +143,38 @@ async function refresh() {
       </tr>`
     )
     .join("");
+
+  const wl = data.workLoop || {};
+  const wlOpps = Array.isArray(wl.matchedOpportunities) ? wl.matchedOpportunities : [];
+  const ssHist = Array.isArray(data.stateSyncHistory) ? data.stateSyncHistory : [];
+  const latestSs = ssHist.length ? ssHist[ssHist.length - 1] : null;
+  const wlStatusEl = document.getElementById("workloop-status");
+  if (wlStatusEl) wlStatusEl.textContent = wl.enabled ? "ACTIVE" : "IDLE";
+  const wlAutoEl = document.getElementById("wl-autobid");
+  if (wlAutoEl) wlAutoEl.textContent = String(Boolean(wl.autoBid));
+  const wlCountEl = document.getElementById("wl-count");
+  if (wlCountEl) wlCountEl.textContent = String(wlOpps.length);
+  const ssCountEl = document.getElementById("ss-count");
+  if (ssCountEl) ssCountEl.textContent = String(ssHist.length);
+  const ssRootEl = document.getElementById("ss-root");
+  if (ssRootEl) ssRootEl.textContent = latestSs ? shortHash(latestSs.stateRoot || latestSs.auditRoot) : "—";
+  const wlBody = document.querySelector("#workloop-table tbody");
+  if (wlBody) {
+    wlBody.innerHTML = wlOpps.length
+      ? wlOpps
+          .map(
+            (o) => `
+      <tr>
+        <td class="mono">${esc(o.source || "")}</td>
+        <td class="mono">${esc(o.id || "—")}</td>
+        <td>${esc(o.title || "")}</td>
+        <td><span class="badge">${esc(o.status || "OPEN")}</span></td>
+        <td class="mono">${esc(o.rewardUsdg6 || "—")}</td>
+      </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="5" style="opacity:0.65">No work-loop opportunities polled yet</td></tr>`;
+  }
 }
 
 refresh();

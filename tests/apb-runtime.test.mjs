@@ -2272,4 +2272,22 @@ test("Issues #36-#39 shipped features: atomic budget + DNS SSRF + stateSync loop
   d.shutdown();
 });
 
+test("ORDER-0005: v3.1.1-hybrid config parity & Glass UI workLoop / stateSync panel", async () => {
+  const fs = await import("node:fs");
+  const cfg = JSON.parse(fs.readFileSync(new URL("../config/robinhood-4663.json", import.meta.url), "utf8"));
+  assert.equal(cfg.deployments.manifestVersion, "3.1.1-hybrid");
+  assert.equal(cfg.deployments.externalLiquidityBridgeDriver, "0x941BDD1AA614DA9485E6236F6233232f73058614");
+  assert.equal(cfg.deployments.subAgentEscrowDriverV2, "0xBC6b81767e561a82a444E31c508A385b996ee679");
+  assert.equal(cfg.deployments.erc8004ReputationRegistry, "0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46");
+  assert.equal(cfg.deployments.teeAttestationValidator, "0x589b211351AEEeb10e991a59a8247037Ad5624a5");
+
+  const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
+  const js = fs.readFileSync(new URL("../public/app.js", import.meta.url), "utf8");
+  assert.match(html, /id="panel-workloop"/);
+  assert.match(html, /id="workloop-table"/);
+  assert.match(js, /data\.workLoop/);
+  assert.match(js, /data\.stateSyncHistory/);
+});
+
+
 
