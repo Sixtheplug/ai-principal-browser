@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import { Interface } from "ethers";
 
 const STATE_ANCHOR_ABI = [
-  "function anchorState(uint256 agentId, bytes32 stateRoot, bytes32 harnessHash, string encryptedCid) returns (uint64 epoch)",
+  "function anchorState(uint256 agentId, bytes32 stateRoot, bytes32 codeHash, string memoryCid, string traceCid) returns (uint64 epoch)",
 ];
 const stateAnchorIface = new Interface(STATE_ANCHOR_ABI);
+export const LIVE_STATE_ANCHOR_4663 = "0x95a4023055D605FF095C5Ae763b08E89c8592A5f";
 
 function canonicalize(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -123,24 +124,29 @@ export function resurrectStateBundle({
 }
 
 export function buildAnchorStateCalldata({
-  stateAnchorAddress,
+  stateAnchorAddress = LIVE_STATE_ANCHOR_4663,
   agentId,
   stateRoot,
+  codeHash,
   harnessHash,
+  memoryCid,
   encryptedCid,
+  traceCid = "",
 }) {
   if (!stateAnchorAddress || !/^0x[0-9a-fA-F]{40}$/.test(String(stateAnchorAddress))) {
     throw new Error("INVALID_STATE_ANCHOR_ADDRESS");
   }
-  const cid = String(encryptedCid || "");
+  const effectiveCodeHash = codeHash ?? harnessHash;
+  const cid = String(memoryCid ?? encryptedCid ?? "");
   if (cid.length === 0 || Buffer.byteLength(cid, "utf8") > 256) {
     throw new Error("INVALID_ENCRYPTED_CID");
   }
   const data = stateAnchorIface.encodeFunctionData("anchorState", [
     BigInt(agentId),
     normalizeBytes32(stateRoot, "STATE_ROOT"),
-    normalizeBytes32(harnessHash, "HARNESS_HASH"),
+    normalizeBytes32(effectiveCodeHash, "CODE_HASH"),
     cid,
+    String(traceCid ?? ""),
   ]);
 
   return {
@@ -148,7 +154,8 @@ export function buildAnchorStateCalldata({
     to: stateAnchorAddress,
     data,
     value: "0x0",
-    method: "StateAnchor.anchorState(uint256,bytes32,bytes32,string)",
+    selector: "0xabf7d8f5",
+    method: "StateAnchor.anchorState(uint256,bytes32,bytes32,string,string)",
     gasLane: "zero-tip",
   };
 }
