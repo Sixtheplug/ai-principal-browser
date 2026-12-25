@@ -2383,6 +2383,63 @@ test("ORDER-0007: config/robinhood-4663.json and deployments/robinhood-4663.json
   assert.equal(dep.contracts.TEEAttestationValidator.address, cfg.deployments.teeAttestationValidator);
 });
 
+test("ORDER-0008: signer-worker allows settleX402Payment on X402SettlementProofDriver & blocks unauthorized selectors", async () => {
+  const { fork } = await import("node:child_process");
+  const workerPath = new URL("../src/signer/signer-worker.mjs", import.meta.url).pathname;
+  const child = fork(workerPath, [], {
+    env: {
+      PATH: process.env.PATH,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+    },
+    silent: true,
+  });
+  const sendWorker = (msg) =>
+    new Promise((resolve) => {
+      const id = Math.floor(Math.random() * 1e9);
+      const onMsg = (m) => {
+        if (m.id === id) {
+          child.off("message", onMsg);
+          resolve(m);
+        }
+      };
+      child.on("message", onMsg);
+      child.send({ id, ...msg });
+    });
+  try {
+    const okX402 = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+        data: "0x4766f817" + "0".repeat(192),
+        value: "0",
+        chainId: 4663,
+        nonce: 0,
+        gasLimit: "150000",
+        maxFeePerGas: "30000000",
+        maxPriorityFeePerGas: "0",
+      },
+      broadcast: false,
+    });
+    assert.equal(okX402.ok, true, `Expected allow for settleX402Payment, got ${okX402.error}`);
+
+    const badX402 = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+        data: "0xdeadbeef" + "0".repeat(64),
+        value: "0",
+        chainId: 4663,
+      },
+      broadcast: false,
+    });
+    assert.equal(badX402.ok, false);
+    assert.match(badX402.error, /WORKER_POLICY_SELECTOR_DENIED/);
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+
+
 
 
 
