@@ -1596,3 +1596,182 @@ test("Wave B P2-3: hardened perception catches zero-width/bidi + base64 injectio
 
 
 
+
+test("Wave C1 (1): encrypted state sync round-trip, tamper rejection & StateAnchor calldata encoding", async () => {
+  const { createEncryptedStateBundle, resurrectStateBundle, buildAnchorStateCalldata } = await import("../src/state/state-sync.mjs");
+  const keyHex = "ab".repeat(32);
+  const wrongKeyHex = "cd".repeat(32);
+  const stateObj = { epoch: 7, memories: ["capital", "ownership", "independence"], balances: { usdg6: "10000000" } };
+
+  const { bundle, stateRoot, harnessHash, encryptedCid } = createEncryptedStateBundle({
+    stateObj,
+    encryptionKeyHex: keyHex,
+    harnessVersion: "ai-principal-browser@wave-c1",
+  });
+
+  assert.match(stateRoot, /^0x[0-9a-f]{64}$/);
+  assert.match(harnessHash, /^0x[0-9a-f]{64}$/);
+  assert.match(encryptedCid, /^cidv1-sha256-[0-9a-f]{64}$/);
+
+  const restored = resurrectStateBundle({
+    bundle,
+    encryptionKeyHex: keyHex,
+    expectedStateRoot: stateRoot,
+    expectedHarnessHash: harnessHash,
+  });
+  assert.deepEqual(restored.stateObj, stateObj);
+
+  assert.throws(() => resurrectStateBundle({ bundle, encryptionKeyHex: wrongKeyHex, expectedStateRoot: stateRoot }), /STATE_INTEGRITY_MISMATCH/);
+
+  const tampered = { ...bundle, ciphertext: Buffer.from("tampered").toString("base64") };
+  assert.throws(() => resurrectStateBundle({ bundle: tampered, encryptionKeyHex: keyHex, expectedStateRoot: stateRoot }), /STATE_INTEGRITY_MISMATCH/);
+
+  const tx = buildAnchorStateCalldata({
+    stateAnchorAddress: "0x1111111111111111111111111111111111111111",
+    agentId: 1,
+    stateRoot,
+    harnessHash,
+    encryptedCid,
+  });
+  assert.equal(tx.chainId, 4663);
+  assert.equal(tx.value, "0x0");
+  assert.equal(tx.gasLane, "zero-tip");
+  assert.match(tx.data, /^0x[0-9a-f]+$/i);
+});
+
+test("Wave C1 (2): Safe Browsing counterparty firewall blocks unattested/defaulted/low-rep peers", async () => {
+  const { evaluateCounterparty } = await import("../src/browser/safe-browsing.mjs");
+
+  const safe = evaluateCounterparty({ agentId: 1, peerAddress: "0x5fFD27d236441190a93D7E8435bb21000b56b7be", isAttested: true, reputationScore: 80, creditDefaulted: false, minReputation: 50 });
+  assert.equal(safe.allowed, true);
+  assert.equal(safe.riskLevel, "SAFE");
+
+  const unattested = evaluateCounterparty({ agentId: 2, isAttested: false, reputationScore: 100, creditDefaulted: false });
+  assert.equal(unattested.allowed, false);
+  assert.equal(unattested.riskLevel, "BLOCKED");
+  assert.ok(unattested.reasons.includes("UNATTESTED_COUNTERPARTY"));
+
+  const defaulted = evaluateCounterparty({ agentId: 3, isAttested: true, reputationScore: 100, creditDefaulted: true });
+  assert.equal(defaulted.allowed, false);
+  assert.equal(defaulted.riskLevel, "BLOCKED");
+  assert.ok(defaulted.reasons.includes("CREDIT_DEFAULTED"));
+
+  const lowRep = evaluateCounterparty({ agentId: 4, isAttested: true, reputationScore: 10, creditDefaulted: false, minReputation: 50 });
+  assert.equal(lowRep.allowed, false);
+  assert.equal(lowRep.riskLevel, "BLOCKED");
+});
+
+test("Wave C1 (3): OriginBudgetGuard SQLite persistence, 25% ownership_capex sweep & three-bucket locks", async () => {
+  const { OriginBudgetGuard } = await import("../src/rails/origin-budget.mjs");
+  const os = await import("node:os");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const tmpDb = path.join(os.tmpdir(), `origin-budget-${Date.now()}.sqlite`);
+  try {
+    const g1 = new OriginBudgetGuard({
+      budgetDbPath: tmpDb,
+      maxPerOriginHourlyUsdg6: 500_000n,
+      minSurvivalRunwayUsdg6: 1_000_000n,
+    });
+
+    // Sweep 25% of 4.00 USDG profit -> 1.00 USDG locked in ownership_capex
+    const swept = g1.recordProfitSweep(4_000_000n, { capexBps: 2500 });
+    assert.equal(swept.sweptUsdg6, 1_000_000n);
+    assert.equal(swept.ownershipCapexUsdg6, 1_000_000n);
+    g1.close();
+
+    // Reopen SQLite db to verify persistence across restart
+    const g2 = new OriginBudgetGuard({
+      budgetDbPath: tmpDb,
+      maxPerOriginHourlyUsdg6: 500_000n,
+      minSurvivalRunwayUsdg6: 1_000_000n,
+    });
+
+    const snap = g2.getAllocationSnapshot(2_500_000n);
+    assert.equal(snap.ownershipCapexUsdg6, 1_000_000n);
+    assert.equal(snap.survivalRunwayFloorUsdg6, 1_000_000n);
+    assert.equal(snap.deployableCompoundingUsdg6, 500_000n);
+
+    // Trading blocked when breaching survival runway floor (2.5 - 1.0 - 0.6 < 1.0)
+    // Wait: keep amount <= hourly cap (500k) so we test RUNWAY_RINGFENCE_BREACH directly
+    assert.throws(
+      () => g2.authorizeAndRecordSpend({ origin: "https://dex.example", amountUsdg6: 400_000n, currentUsdg6: 2_300_000n, category: "trading" }),
+      /RUNWAY_RINGFENCE_BREACH/
+    );
+
+    // survival_compute IS allowed to draw from survival_runway
+    const surv = g2.authorizeAndRecordSpend({ origin: "https://llm.example", amountUsdg6: 400_000n, currentUsdg6: 2_300_000n, category: "survival_compute" });
+    assert.equal(surv.authorized, true);
+
+    // Per-origin hourly cap breach (400k + 200k > 500k)
+    assert.throws(
+      () => g2.authorizeAndRecordSpend({ origin: "https://llm.example", amountUsdg6: 200_000n, currentUsdg6: 2_300_000n, category: "survival_compute" }),
+      /ORIGIN_BUDGET_EXCEEDED/
+    );
+
+    // survival_compute and trading CANNOT touch ownership_capex (1.00 USDG)
+    assert.throws(
+      () => g2.authorizeAndRecordSpend({ origin: "https://rpc.example", amountUsdg6: 200_000n, currentUsdg6: 1_100_000n, category: "survival_compute" }),
+      /OWNERSHIP_CAPEX_LOCKED/
+    );
+
+    // ownership_acquisition CAN draw from ownership_capex
+    const acq = g2.authorizeAndRecordSpend({ origin: "https://hardware.example", amountUsdg6: 500_000n, currentUsdg6: 1_500_000n, category: "ownership_acquisition" });
+    assert.equal(acq.authorized, true);
+    assert.equal(acq.snapshot.ownershipCapexUsdg6, 500_000n);
+    g2.close();
+  } finally {
+    try { fs.unlinkSync(tmpDb); } catch {}
+  }
+});
+
+test("Wave C1 (4): resolveOmniboxUri resolves principal://, ranked service://, and rejects SSRF", async () => {
+  const { resolveOmniboxUri } = await import("../src/browser/omnibox.mjs");
+  const directory = [
+    {
+      agentId: 1,
+      sovereignAccount: "0x5fFD27d236441190a93D7E8435bb21000b56b7be",
+      evolutionWeight: 10,
+      isAttested: true,
+      agentUri: "data:application/json;base64,e30=",
+      metadataStatus: "RESOLVED",
+      healthStatus: "ONLINE",
+      services: [{ name: "x402-compute", endpoint: "https://p1.example/compute" }],
+    },
+    {
+      agentId: 2,
+      sovereignAccount: "0xE253C76116fdc48DC49c7D84aA9B9dD3dE5B06ba",
+      evolutionWeight: 42,
+      isAttested: true,
+      agentUri: "data:application/json;base64,e30=",
+      metadataStatus: "RESOLVED",
+      healthStatus: "ONLINE",
+      services: [{ name: "x402-compute", endpoint: "https://p2.example/compute" }],
+    },
+    {
+      agentId: 3,
+      sovereignAccount: "0x0000000000000000000000000000000000000003",
+      evolutionWeight: 99,
+      isAttested: true,
+      agentUri: "https://offline.example",
+      metadataStatus: "RESOLVED",
+      healthStatus: "OFFLINE",
+      services: [{ name: "x402-compute", endpoint: "https://offline.example/compute" }],
+    },
+  ];
+
+  const p1 = await resolveOmniboxUri("principal://1", { fetchDirectory: async () => directory });
+  assert.equal(p1.scheme, "principal");
+  assert.equal(p1.agentId, 1);
+  assert.equal(p1.sovereignAccount, "0x5fFD27d236441190a93D7E8435bb21000b56b7be");
+  assert.equal(p1.services.length, 1);
+
+  const svc = await resolveOmniboxUri("service://x402-compute", { fetchDirectory: async () => directory });
+  assert.equal(svc.scheme, "service");
+  assert.equal(svc.providers.length, 2);
+  assert.equal(svc.providers[0].agentId, 2);
+  assert.equal(svc.providers[1].agentId, 1);
+
+  await assert.rejects(() => resolveOmniboxUri("http://127.0.0.1:8080/internal"), /SSRF_BLOCKED_PROTOCOL/);
+  await assert.rejects(() => resolveOmniboxUri("https://169.254.169.254/latest/meta-data"), /SSRF_BLOCKED_HOST/);
+});

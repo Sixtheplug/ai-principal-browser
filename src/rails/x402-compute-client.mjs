@@ -30,6 +30,9 @@ export async function callX402Compute({
   expectedOsTreasury = CANONICAL_OS_TREASURY_4663,
   fetchFn = fetch,
   headers = {},
+  budgetGuard = null,
+  currentUsdg6 = 0n,
+  spendCategory = "survival_compute",
 } = {}) {
   const serialized = typeof body === "string" ? body : JSON.stringify(body ?? {});
   const baseHeaders = {
@@ -80,6 +83,16 @@ export async function callX402Compute({
 
   if (typeof payFn !== "function") {
     return { response: firstRes, paymentReceipt: null, challenge };
+  }
+
+  if (budgetGuard && typeof budgetGuard.authorizeAndRecordSpend === "function") {
+    const origin = new URL(url).origin;
+    budgetGuard.authorizeAndRecordSpend({
+      origin,
+      amountUsdg6: amount,
+      currentUsdg6,
+      category: spendCategory,
+    });
   }
 
   const proof = await payFn(challenge);
