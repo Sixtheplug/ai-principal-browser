@@ -2048,14 +2048,26 @@ test("Issues #7-#14 & #16 regression: hardened signer-worker, omnibox, safe-brow
   assert.equal(stripped.AGENT_SIGNER_PRIVATE_KEY, undefined);
   assert.equal(stripped.PATH, "/usr/bin");
 
-  // #11 & #16: daemon resolves valid v3.1.0 kernelAddress fallback and exposes Wave C1 modules
+  // #11 & #16: daemon refuses shared template fallback, requires clone kernel, and exposes Wave C1 modules
   const d = createBrowserDaemon({ executionMode: "read-only", watchdogIntervalMs: 0, ledgerDbPath: ":memory:" });
-  const anchor = await d.runAuditRootAnchorCycle({ broadcast: false });
-  assert.equal(anchor.payload.to, "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad");
+  await assert.rejects(
+    () => d.runAuditRootAnchorCycle({ broadcast: false }),
+    /AUDIT_ROOT_INVALID_KERNEL_TARGET/
+  );
+  await assert.rejects(
+    () => d.runAuditRootAnchorCycle({ kernelAddress: "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad", broadcast: false }),
+    /AUDIT_ROOT_INVALID_KERNEL_TARGET/
+  );
   await assert.rejects(
     () => d.runAuditRootAnchorCycle({ kernelAddress: "0x0000000000000000000000000000000000000000", broadcast: false }),
-    /INVALID_KERNEL_ADDRESS/
+    /AUDIT_ROOT_INVALID_KERNEL_TARGET/
   );
+  const syntheticClone = `0x${"1234".repeat(10)}`;
+  const anchor = await d.runAuditRootAnchorCycle({
+    principalKernelAddress: syntheticClone,
+    broadcast: false,
+  });
+  assert.equal(anchor.payload.to.toLowerCase(), syntheticClone.toLowerCase());
   assert.equal(typeof d.resolveOmniboxUri, "function");
   assert.equal(typeof d.evaluateCounterparty, "function");
   assert.ok(d.originBudget);
@@ -2495,6 +2507,78 @@ test("ORDER-0010: signer-worker hard-blocks depositLighterMargin (0xf1fc26e2) on
     child.kill("SIGTERM");
   }
 });
+
+test("ORDER-0012 (1): runAuditRootAnchorCycle rejects templates, zero, burn, and missing targets fail-closed", async () => {
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+  const daemon = createBrowserDaemon({
+    executionMode: "read-only",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+  });
+  const badTargets = [
+    undefined,
+    "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad", // v3.1.0 shared template
+    "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39", // v3.1.1 sidecar template
+    "0x7e709eB68c3226CDDa18d83b4853a11751F23032", // v3.0.0 revoked template
+    "0x0000000000000000000000000000000000000000", // zero address
+    `0x${"0".repeat(36)}dEaD`, // burn address
+  ];
+  for (const target of badTargets) {
+    await assert.rejects(
+      () => daemon.runAuditRootAnchorCycle(target ? { principalKernelAddress: target } : {}),
+      /AUDIT_ROOT_INVALID_KERNEL_TARGET/,
+      `Expected AUDIT_ROOT_INVALID_KERNEL_TARGET for ${String(target)}`
+    );
+  }
+});
+
+test("ORDER-0012 (2): runAuditRootAnchorCycle resolves valid per-principal clone via explicit option or mocked principalKernelOf(agentId)", async () => {
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+  const cloneAddr = `0x${"1234".repeat(10)}`;
+  const seenCalls = [];
+  const mockFetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    seenCalls.push(body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        jsonrpc: "2.0",
+        id: 1,
+        result: "0x" + "0".repeat(24) + cloneAddr.slice(2),
+      }),
+    };
+  };
+  const daemon = createBrowserDaemon({
+    executionMode: "read-only",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    fetchFn: mockFetch,
+  });
+
+  // Explicit clone option
+  const explicitRes = await daemon.runAuditRootAnchorCycle({
+    principalKernelAddress: cloneAddr,
+  });
+  assert.equal(explicitRes.anchored, false);
+  assert.equal(explicitRes.kernelAddress.toLowerCase(), cloneAddr.toLowerCase());
+  assert.equal(explicitRes.payload.selector, "0x9cae27d2");
+  assert.ok(explicitRes.payload.data.startsWith("0x9cae27d2"));
+  assert.equal(seenCalls.length, 0);
+
+  // Mocked PrincipalAccountFactory.principalKernelOf(1)
+  const rpcRes = await daemon.runAuditRootAnchorCycle({ agentId: 1 });
+  assert.equal(seenCalls.length, 1);
+  assert.equal(seenCalls[0].method, "eth_call");
+  assert.equal(
+    seenCalls[0].params[0].data,
+    "0xd5a71b4c" + "0".repeat(63) + "1"
+  );
+  assert.equal(rpcRes.kernelAddress.toLowerCase(), cloneAddr.toLowerCase());
+  assert.equal(rpcRes.payload.selector, "0x9cae27d2");
+  assert.ok(rpcRes.payload.data.startsWith("0x9cae27d2"));
+});
+
 
 
 

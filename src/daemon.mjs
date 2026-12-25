@@ -46,7 +46,16 @@ const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs"
 const SIGNER_WORKER_PATH = path.join(__dirname, "signer", "signer-worker.mjs");
 const SECRET_ENV_PATTERN = /(KEY|SECRET|TOKEN|SIGNER|SCHNORR|MNEMONIC|SEED|PASSWORD|CREDENTIAL|AUTH)/i;
 const DEFAULT_MERCHANT_PRINCIPAL = "0xdff1b887181f516e4994464b3397DAf7F730D989";
-const CANONICAL_PRINCIPAL_RISK_KERNEL_4663 = "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad";
+const CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663 = "0xE9E1955C822B847424af29771982f55715a93C6B";
+const PRINCIPAL_KERNEL_OF_SELECTOR = "0xd5a71b4c"; // principalKernelOf(uint256)
+const BURN_ADDRESS_LOWER = `0x${"0".repeat(36)}dead`;
+export const DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS = new Set([
+  "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // v3.1.0 PrincipalRiskKernel shared template
+  "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // v3.1.1 sidecar PrincipalRiskKernel shared template
+  "0x7e709eb68c3226cdda18d83b4853a11751f23032", // v3.0.0 revoked PrincipalRiskKernel template
+  `0x${"0".repeat(40)}`, // zero address
+  BURN_ADDRESS_LOWER, // burn address
+]);
 
 export function buildStrippedWorkerEnv(sourceEnv = process.env) {
   const clean = {};
@@ -847,32 +856,66 @@ export function createBrowserDaemon({
   }
 
   async function runAuditRootAnchorCycle({
-    kernelAddress = process.env.PRINCIPAL_KERNEL_ADDRESS ||
-      cfg.deployments?.principalRiskKernel ||
-      CANONICAL_PRINCIPAL_RISK_KERNEL_4663,
+    principalKernelAddress = null,
+    kernelAddress = null,
+    agentId: targetAgentId = agentId,
+    factoryAddress = cfg.deployments?.principalAccountFactory || CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663,
+    rpcFetch = fetchFn,
     submitFn = null,
     broadcast = false,
   } = {}) {
-    if (
-      !kernelAddress ||
-      !/^0x[0-9a-fA-F]{40}$/.test(kernelAddress) ||
-      /^0x0{40}$/i.test(kernelAddress)
-    ) {
-      throw new Error("INVALID_KERNEL_ADDRESS: runAuditRootAnchorCycle requires a non-zero 0x address");
+    let resolvedKernel = principalKernelAddress || kernelAddress || process.env.PRINCIPAL_KERNEL_ADDRESS || null;
+
+    if (!resolvedKernel && targetAgentId != null && Number.isInteger(Number(targetAgentId)) && Number(targetAgentId) > 0) {
+      const idHex = BigInt(Number(targetAgentId)).toString(16).padStart(64, "0");
+      const data = `${PRINCIPAL_KERNEL_OF_SELECTOR}${idHex}`;
+      const res = await rpcFetch(targetRpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "eth_call",
+          params: [{ to: factoryAddress, data }, "latest"],
+        }),
+      });
+      if (!res?.ok) {
+        throw new Error(`AUDIT_ROOT_INVALID_KERNEL_TARGET: principalKernelOf RPC HTTP_${res?.status ?? "ERR"}`);
+      }
+      const body = await res.json();
+      if (body?.error) {
+        throw new Error(`AUDIT_ROOT_INVALID_KERNEL_TARGET: principalKernelOf RPC error ${body.error.message || "unknown"}`);
+      }
+      const rawHex = String(body?.result || "");
+      if (/^0x[0-9a-fA-F]{64}$/.test(rawHex)) {
+        resolvedKernel = `0x${rawHex.slice(26)}`;
+      }
     }
-    const payload = devtools.buildCommitAuditRootPayload(kernelAddress);
+
+    if (!resolvedKernel || !/^0x[0-9a-fA-F]{40}$/.test(resolvedKernel)) {
+      throw new Error(
+        "AUDIT_ROOT_INVALID_KERNEL_TARGET: runAuditRootAnchorCycle requires an explicit per-principal clone address or resolvable principalKernelOf(agentId)"
+      );
+    }
+    const lowerKernel = resolvedKernel.toLowerCase();
+    if (DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS.has(lowerKernel)) {
+      throw new Error(
+        `AUDIT_ROOT_INVALID_KERNEL_TARGET: refusing to anchor commitAuditRoot to shared template, revoked template, zero, or burn address (${resolvedKernel})`
+      );
+    }
+    const payload = devtools.buildCommitAuditRootPayload(resolvedKernel);
     if (mode === "live" && broadcast) {
       return dispatchSpotTx({
         idempotencyKey: `audit-root-${payload.rootHash}`,
         account: sovereignAccountAddress || "0x0000000000000000000000000000000000000000",
-        target: kernelAddress,
+        target: resolvedKernel,
         data: payload.data,
         value: "0",
         broadcast: true,
         submitFn,
       });
     }
-    return { anchored: false, mode, payload };
+    return { anchored: false, mode, kernelAddress: resolvedKernel, payload };
   }
 
   function startAuditRootAnchorLoop(intervalMs = 60_000, opts = {}) {
