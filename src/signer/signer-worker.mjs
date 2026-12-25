@@ -42,6 +42,11 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier
     "0x95a4023055d605ff095c5ae763b08e89c8592a5f", // StateAnchor (Wave D)
     "0x3dca380c19dec315a785e0701c95e99a61acc400", // ServiceDirectory (Wave D)
+    // Promoted v3.1.1-hybrid drop-ins (ORDER-0006)
+    "0x941bdd1aa614da9485e6236f6233232f73058614", // ExternalLiquidityBridgeDriver (v3.1.1)
+    "0xbc6b81767e561a82a444e31c508a385b996ee679", // SubAgentEscrowDriverV2 (v3.1.1)
+    "0x7b2ad15edbc775d5adf8de50536dfe161ce5dd46", // ERC8004ReputationRegistry (v3.1.1)
+    "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
   ].map((a) => a.toLowerCase())
 );
 
@@ -103,6 +108,11 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x3dca380c19dec315a785e0701c95e99a61acc400": new Set(["0x97c979e0", "0xaa8e7402"]), // registerService, setServiceActive
   // PrincipalOSToken (POS)
   "0x5923627786724b216080cd7946b1c7fec7908e4f": new Set(["0xa9059cbb", "0x095ea7b3"]), // transfer, approve
+  // Promoted v3.1.1-hybrid drop-ins (ORDER-0006)
+  "0x941bdd1aa614da9485e6236f6233232f73058614": new Set(["0xca8d8681"]), // ExternalLiquidityBridgeDriver: bridgeOut
+  "0xbc6b81767e561a82a444e31c508a385b996ee679": new Set(["0xfabcecac", "0x46ffbd65", "0x21336410", "0x5a7e0dd8"]), // SubAgentEscrowDriverV2: createEscrow, submitDeliverable, settleEscrow, disputeDeliverable
+  "0x7b2ad15edbc775d5adf8de50536dfe161ce5dd46": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry: postFeedback
+  "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator: submitVerifiedQuote, submitDcapQuote
 };
 
 function getExtraAllowedSelectors() {

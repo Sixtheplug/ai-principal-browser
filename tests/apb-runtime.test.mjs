@@ -2289,5 +2289,85 @@ test("ORDER-0005: v3.1.1-hybrid config parity & Glass UI workLoop / stateSync pa
   assert.match(js, /data\.stateSyncHistory/);
 });
 
+test("ORDER-0006: signer-worker allows 4 promoted v3.1.1 drop-ins with valid selectors and denies unauthorized selectors / revoked v3.0.0", async () => {
+  const { fork } = await import("node:child_process");
+  const workerPath = new URL("../src/signer/signer-worker.mjs", import.meta.url).pathname;
+  const child = fork(workerPath, [], {
+    env: {
+      PATH: process.env.PATH,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+    },
+    silent: true,
+  });
+  const sendWorker = (msg) =>
+    new Promise((resolve) => {
+      const id = Math.floor(Math.random() * 1e9);
+      const onMsg = (m) => {
+        if (m.id === id) {
+          child.off("message", onMsg);
+          resolve(m);
+        }
+      };
+      child.on("message", onMsg);
+      child.send({ id, ...msg });
+    });
+  try {
+    const validCalls = [
+      ["0x941BDD1AA614DA9485E6236F6233232f73058614", "0xca8d8681" + "0".repeat(128)],
+      ["0xBC6b81767e561a82a444E31c508A385b996ee679", "0xfabcecac" + "0".repeat(128)],
+      ["0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46", "0x0e4603b8" + "0".repeat(128)],
+      ["0x589b211351AEEeb10e991a59a8247037Ad5624a5", "0x980dbf03" + "0".repeat(128)],
+    ];
+    for (const [to, data] of validCalls) {
+      const res = await sendWorker({
+        type: "sign_and_send",
+        tx: {
+          to,
+          data,
+          value: "0",
+          chainId: 4663,
+          nonce: 0,
+          gasLimit: "100000",
+          maxFeePerGas: "30000000",
+          maxPriorityFeePerGas: "0",
+        },
+        broadcast: false,
+      });
+      assert.equal(res.ok, true, `Expected allow for ${to} ${data.slice(0, 10)}, got ${res.error}`);
+    }
+
+    // Unauthorized selector on v3.1.1 bridge (0xdeadbeef) must fail closed
+    const badSel = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0x941BDD1AA614DA9485E6236F6233232f73058614",
+        data: "0xdeadbeef" + "0".repeat(64),
+        value: "0",
+        chainId: 4663,
+      },
+      broadcast: false,
+    });
+    assert.equal(badSel.ok, false);
+    assert.match(badSel.error, /WORKER_POLICY_SELECTOR_DENIED/);
+
+    // Revoked v3.0.0 OSTreasuryRouter must remain denied
+    const revoked = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0x7ADc83B4eD096935453C5F2e9bD5bE1588d73357",
+        data: "0x767d9568" + "0".repeat(64),
+        value: "0",
+        chainId: 4663,
+      },
+      broadcast: false,
+    });
+    assert.equal(revoked.ok, false);
+    assert.match(revoked.error, /WORKER_POLICY_DENIED/);
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+
+
 
 
