@@ -22,21 +22,21 @@
     "arbGasInfo": "0x000000000000000000000000000000000000006C"
   },
   "deployments": {
-    "manifestVersion": "3.1.1-hybrid",
+    "manifestVersion": "3.1.1",
     "entryPointV08": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
     "safe4337ModuleV03": "0x75cf11467937ce3F2f357CE24ffc3DBF8fD5c226",
     "chainlinkDataStreamsVerifier": "0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7",
     "principalRiskKernel": "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad",
     "externalLiquidityBridgeDriver": "0x941BDD1AA614DA9485E6236F6233232f73058614",
     "subAgentEscrowDriverV2": "0xBC6b81767e561a82a444E31c508A385b996ee679",
-    "erc8004ReputationRegistry": "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0",
+    "erc8004ReputationRegistry": "0xD00442CB25760F23f832C495412a0e58C204f94c",
     "teeAttestationValidator": "0x589b211351AEEeb10e991a59a8247037Ad5624a5",
     "serviceDirectory": "0x3DcA380c19DEC315a785e0701C95e99A61acc400",
     "stateAnchor": "0x95a4023055D605FF095C5Ae763b08E89c8592A5f",
     "stage0StipendVault": "0x5A59D9cA990532277719160F0451a1e080F8Bc50",
     "rhAssetsApi": "https://api.robinhood.com/rhj/assets",
     "x402SettlementProofDriver": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
-    "erc8004IdentityRegistry": "0x29C2D5d592288ac73284e191A1396606AD1dD9A8"
+    "erc8004IdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5"
   },
   "lighterRh": {
     "contractAddress": "0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d",
