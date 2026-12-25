@@ -613,7 +613,7 @@ test("daemon integration: syncPrincipalTelemetry returns unsigned calldata in re
     assert.equal(res.dispatched, false);
     assert.equal(res.mode, "read-only");
     assert.equal(res.unsignedTx.selector, "0x72365eef");
-    assert.equal(res.unsignedTx.to, "0xdff1b887181f516e4994464b3397DAf7F730D989");
+    assert.equal(res.unsignedTx.to, "0xF5cF34DeE6555606d33133859Dd21508FCEE016b");
     assert.equal(res.unsignedTx.unsigned, true);
     assert.equal(res.unsignedTx.data.length, 2 + 8 + 64);
   } finally {
@@ -2329,7 +2329,7 @@ test("ORDER-0006: signer-worker allows 4 promoted v3.1.1 drop-ins with valid sel
     const validCalls = [
       ["0x941BDD1AA614DA9485E6236F6233232f73058614", "0xca8d8681" + "0".repeat(128)],
       ["0xBC6b81767e561a82a444E31c508A385b996ee679", "0xfabcecac" + "0".repeat(128)],
-      ["0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0", "0x0e4603b8" + "0".repeat(128)],
+      ["0xD00442CB25760F23f832C495412a0e58C204f94c", "0x0e4603b8" + "0".repeat(128)],
       ["0x589b211351AEEeb10e991a59a8247037Ad5624a5", "0x980dbf03" + "0".repeat(128)],
     ];
     for (const [to, data] of validCalls) {
@@ -2493,7 +2493,7 @@ test("ORDER-0010: signer-worker hard-blocks depositLighterMargin (0xf1fc26e2) on
     const okAuditRoot = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0x93b17f15E94fd6E4B406a8Bd11592a69B3FACc57", // Principal #1 v3.1.0 clone
+        to: "0xdbaB61109c603435b1c887DE2aaEB0744A6c13D9", // Principal #1 patched v3.1.1 clone
         data: "0x9cae27d2" + "0".repeat(128),
         value: "0",
         chainId: 4663,
@@ -2599,7 +2599,7 @@ test("ORDER-0013: signer-worker hard-blocks depositLighterMargin on template + l
     assert.match(tplAudit.error, /WORKER_POLICY_SELECTOR_DENIED/);
 
     // commitAuditRoot (0x9cae27d2) MUST succeed on both live Principal #1 & #2 clones
-    for (const clone of [clone1, clone2]) {
+    for (const clone of ["0xdbaB61109c603435b1c887DE2aaEB0744A6c13D9", "0x0D7332f39DAE3745BC19867E31d7ae024d697581"]) {
       const okRes = await sendWorker({
         type: "sign_and_send",
         tx: {
@@ -2839,15 +2839,15 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe",
     "0x18a0a42e554877602606c981f466e72919f1b072",
-    "0x29c2d5d592288ac73284e191a1396606ad1dd9a8",
+    "0xa9de6799adda97bf948c598e98bbf69216ee1ea5",
     "0x032276a8d8904ed1a7b6c90c87558cc362064f2c",
-    "0xe9e1955c822b847424af29771982f55715a93c6b",
-    "0xdff1b887181f516e4994464b3397daf7f730d989",
+    "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
+    "0xf5cf34dee6555606d33133859dd21508fcee016b",
     "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8",
     "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce",
-    "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f",
-    "0x5923627786724b216080cd7946b1c7fec7908e4f",
-    "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad",
+    "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
+    "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
+    "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39",
     "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9",
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50",
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1",
@@ -2859,11 +2859,11 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x3dca380c19dec315a785e0701c95e99a61acc400",
     "0x941bdd1aa614da9485e6236f6233232f73058614",
     "0xbc6b81767e561a82a444e31c508a385b996ee679",
-    "0xbf110427c938752c1c20ef1268a3a151deebd1f0",
+    "0xd00442cb25760f23f832c495412a0e58c204f94c",
     "0x589b211351aeeeb10e991a59a8247037ad5624a5",
     "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069",
-    "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57",
-    "0xb784368541d014929c5d4e4d6d129cae624ab884",
+    "0xdbab61109c603435b1c887de2aaeb0744a6c13d9",
+    "0x0d7332f39dae3745bc19867e31d7ae024d697581",
   ];
   const purgedSuperseded = [
     "0x1093270090fE80660ef64cF56742f1913a582AE4",
@@ -2898,7 +2898,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     const okRep = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0xbf110427c938752c1c20ef1268a3a151deebd1f0",
+        to: "0xd00442cb25760f23f832c495412a0e58c204f94c",
         data: "0x0e4603b8" + "0".repeat(128),
         value: "0",
         chainId: 4663,
@@ -3042,6 +3042,101 @@ test("ORDER-0017: outbound RPC SSRF gating via resolveOmniboxUri & boot-time non
   booted.shutdown();
   // Post-shutdown runStateSyncCycle must be a clean no-op
   assert.equal(await booted.runStateSyncCycle(), null);
+});
+
+test("ORDER-0021: signer-worker pure v3.1.1 cutover — 0xdeadbeef fail-closed across all targets, purged v3.1.0/hybrid denied, patched clones & 0xD004 allowed", async () => {
+  const { fork } = await import("node:child_process");
+  const fs = await import("node:fs");
+  const workerPath = new URL("../src/signer/signer-worker.mjs", import.meta.url).pathname;
+  const workerSrc = fs.readFileSync(workerPath, "utf8");
+  const setMatch = workerSrc.match(/const CANONICAL_ALLOWED_TARGETS = new Set\(\s*\[([\s\S]*?)\]\.map/);
+  assert.ok(setMatch, "Could not parse CANONICAL_ALLOWED_TARGETS");
+  const activeTargets = [...setMatch[1].matchAll(/"(0x[0-9a-fA-F]{40})"/g)].map((m) => m[1].toLowerCase());
+  assert.ok(activeTargets.length >= 25, `Expected >=25 active targets, got ${activeTargets.length}`);
+
+  const purgedTargets = [
+    "0xbf110427c938752c1c20ef1268a3a151deebd1f0", // superseded v3.1.1-hybrid RepReg
+    "0xe9e1955c822b847424af29771982f55715a93c6b", // v3.1.0 Factory
+    "0x29c2d5d592288ac73284e191a1396606ad1dd9a8", // v3.1.0 IdentityRegistry
+    "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f", // v3.1.0 BondingCurve
+    "0xdff1b887181f516e4994464b3397daf7f730d989", // v3.1.0 Governor
+    "0x5923627786724b216080cd7946b1c7fec7908e4f", // v3.1.0 POS
+    "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57", // legacy v3.1.0 P1 clone
+    "0xb784368541d014929c5d4e4d6d129cae624ab884", // legacy v3.1.0 P2 clone
+  ];
+  for (const pt of purgedTargets) {
+    assert.ok(!activeTargets.includes(pt), `Purged target ${pt} must not remain in CANONICAL_ALLOWED_TARGETS`);
+  }
+
+  const child = fork(workerPath, [], {
+    env: {
+      ...process.env,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+      WORKER_ALLOWED_TARGETS: "",
+      WORKER_ALLOWED_SELECTORS: "",
+    },
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let seq = 0;
+  const send = (msg) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => reject(new Error("SIGNER_TIMEOUT")), 4000);
+      const onMsg = (resp) => {
+        if (resp?.id !== id) return;
+        clearTimeout(timer);
+        child.off("message", onMsg);
+        resolve(resp);
+      };
+      child.on("message", onMsg);
+      child.send({ ...msg, id });
+    });
+
+  try {
+    // 1) 0xdeadbeef fails closed across 100% of active targets
+    for (const to of activeTargets) {
+      const r = await send({
+        type: "sign_and_send",
+        tx: { to, data: "0xdeadbeef" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+        broadcast: false,
+      });
+      assert.equal(r.ok, false, `Expected 0xdeadbeef denial on ${to}`);
+      assert.match(String(r.error || ""), /WORKER_POLICY_SELECTOR_DENIED/);
+    }
+
+    // 2) Purged superseded targets fail closed with WORKER_POLICY_DENIED
+    for (const to of purgedTargets) {
+      const r = await send({
+        type: "sign_and_send",
+        tx: { to, data: "0x0e4603b8" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+        broadcast: false,
+      });
+      assert.equal(r.ok, false, `Expected denial on purged target ${to}`);
+      assert.match(String(r.error || ""), /WORKER_POLICY_/);
+    }
+
+    // 3) Patched v3.1.1 clones allow commitAuditRoot (0x9cae27d2) & depositLighterMargin (0xf1fc26e2)
+    for (const clone of ["0xdbaB61109c603435b1c887DE2aaEB0744A6c13D9", "0x0D7332f39DAE3745BC19867E31d7ae024d697581"]) {
+      for (const sel of ["0x9cae27d2", "0xf1fc26e2"]) {
+        const ok = await send({
+          type: "sign_and_send",
+          tx: { to: clone, data: sel + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+          broadcast: false,
+        });
+        assert.equal(ok.ok, true, `Expected allow for ${sel} on patched clone ${clone}, got ${ok.error}`);
+      }
+    }
+
+    // 4) Active v3.1.1 ERC8004ReputationRegistry (0xD004...f94c) allows postFeedback (0x0e4603b8)
+    const repOk = await send({
+      type: "sign_and_send",
+      tx: { to: "0xD00442CB25760F23f832C495412a0e58C204f94c", data: "0x0e4603b8" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      broadcast: false,
+    });
+    assert.equal(repOk.ok, true, `Expected allow for postFeedback on 0xD004...f94c, got ${repOk.error}`);
+  } finally {
+    child.kill("SIGTERM");
+  }
 });
 
 
