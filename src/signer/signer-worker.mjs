@@ -46,14 +46,22 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069", // X402SettlementProofDriver (ORDER-0008)
     "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57", // Principal #1 v3.1.0 kernel clone (ORDER-0013)
     "0xb784368541d014929c5d4e4d6d129cae624ab884", // Principal #2 v3.1.0 kernel clone (ORDER-0013)
+    // ORDER-0019 v3.1.1 sidecar cutover targets (strict selector allowlists; pending oversight approval)
+    "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31", // PrincipalAccountFactory (v3.1.1)
+    "0xf5cf34dee6555606d33133859dd21508fcee016b", // PrincipalEvolutionGovernor (v3.1.1)
+    "0x2e01354c1a5f996f0a110f36e20cde93d1b80586", // PrincipalOSBondingCurve (v3.1.1)
+    "0xa9de6799adda97bf948c598e98bbf69216ee1ea5", // ERC8004IdentityRegistry (v3.1.1)
+    "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel (v3.1.1 shared template — locked)
   ].map((a) => a.toLowerCase())
 );
 
 const V310_KERNEL_TEMPLATE = "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad";
+const V311_KERNEL_TEMPLATE = "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39";
 const V310_PRINCIPAL_1_KERNEL_CLONE = "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57";
 const V310_PRINCIPAL_2_KERNEL_CLONE = "0xb784368541d014929c5d4e4d6d129cae624ab884";
 const V310_UNMIGRATED_LIGHTER_KERNELS = new Set([
   V310_KERNEL_TEMPLATE,
+  V311_KERNEL_TEMPLATE,
   V310_PRINCIPAL_1_KERNEL_CLONE,
   V310_PRINCIPAL_2_KERNEL_CLONE,
 ]);
@@ -148,6 +156,12 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // Live unmigrated v3.1.0 PrincipalRiskKernel clones (commitAuditRoot only — depositLighterMargin hard-blocked, ORDER-0013)
   "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57": new Set(["0x9cae27d2"]), // Principal #1 clone: commitAuditRoot
   "0xb784368541d014929c5d4e4d6d129cae624ab884": new Set(["0x9cae27d2"]), // Principal #2 clone: commitAuditRoot
+  // ORDER-0019 v3.1.1 sidecar cutover targets (strict fail-closed selector allowlists)
+  "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31": new Set(["0x08b1bb13", "0x79e14803"]), // PrincipalAccountFactory v3.1.1: spawnPrincipal, bindKernel
+  "0xf5cf34dee6555606d33133859dd21508fcee016b": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // PrincipalEvolutionGovernor v3.1.1
+  "0x2e01354c1a5f996f0a110f36e20cde93d1b80586": new Set(["0xd96a094a", "0xd79875eb"]), // PrincipalOSBondingCurve v3.1.1: buy, sell
+  "0xa9de6799adda97bf948c598e98bbf69216ee1ea5": new Set(["0xa786b570", "0x8351f199"]), // ERC8004IdentityRegistry v3.1.1: registerPrincipal, updateAgentUri
+  "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39": new Set(), // PrincipalRiskKernel v3.1.1 shared template (locked — no direct writes)
 };
 
 function getExtraAllowedSelectors() {
@@ -206,7 +220,7 @@ function enforceWorkerPolicy(tx) {
       );
     }
     // Hard-block commitAuditRoot (0x9cae27d2) on the locked shared v3.1.0 PrincipalRiskKernel template (#11, ORDER-0013)
-    if (to === V310_KERNEL_TEMPLATE && selector === "0x9cae27d2") {
+    if ((to === V310_KERNEL_TEMPLATE || to === V311_KERNEL_TEMPLATE) && selector === "0x9cae27d2") {
       throw new Error(
         `WORKER_POLICY_SELECTOR_DENIED: commitAuditRoot (0x9cae27d2) blocked on locked shared v3.1.0 PrincipalRiskKernel template (${to}) — target a principal clone instead (#11)`
       );
