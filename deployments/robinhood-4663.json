@@ -4,7 +4,7 @@
   "caip2": "eip155:4663",
   "rpcUrl": "https://rpc.mainnet.chain.robinhood.com",
   "version": "3.1.1-hybrid",
-  "generatedAtUtc": "2026-12-25T14:51:26.835Z",
+  "generatedAtUtc": "2026-12-25T15:25:51.472Z",
   "baseManifests": {
     "coreV310": "deployments/robinhood-mainnet-4663-v3.1.0.json",
     "patchedV311": "deployments/robinhood-mainnet-4663-v3.1.1.json"
@@ -66,12 +66,16 @@
     },
     "ERC8004ReputationRegistry": {
       "name": "ERC8004ReputationRegistry",
-      "address": "0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46",
-      "txHash": "0xb619123309409810c09900ad54ca6cd0252040270a333ee93d0cf87f5edc018e",
-      "blockNumber": 146422639,
-      "gasUsed": "657622",
-      "deployedBytes": 2778,
-      "promotedFrom": "v3.1.1",
+      "address": "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0",
+      "txHash": "0x75379978820b0bb2ffe733e0fffed9e38ecba230515be47041f7fbfe1b092bbd",
+      "blockNumber": 146459448,
+      "gasUsed": "875384",
+      "deployedBytes": 3269,
+      "promotedFrom": "v3.1.1-constructor-wired",
+      "identityRegistry": "0x29C2D5d592288ac73284e191A1396606AD1dD9A8",
+      "escrowDriver": "0xe8BacFf5f7d4f6dEa502629363184023966B057f",
+      "escrowDriverV2": "0xBC6b81767e561a82a444E31c508A385b996ee679",
+      "x402ProofDriver": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
       "replacesV310": "0x1093270090fE80660ef64cF56742f1913a582AE4"
     },
     "ERC8004ValidationRegistry": {
@@ -570,20 +574,13 @@
       "quoteUsd18For1Usdg": "1000207180000000000"
     },
     "reputationRegistryX402ProofStatus": {
-      "activeReputationRegistry": "0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46",
+      "activeReputationRegistry": "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0",
       "activeV310IdentityRegistry": "0x29C2D5d592288ac73284e191A1396606AD1dD9A8",
-      "sidecarV311IdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
-      "rep_0x77ae_identityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
-      "rep_0x7B2A_identityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
-      "mismatchDetected": true,
-      "x402SettlementProofDriver": {
-        "address": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
-        "bytecodeBytes": 2010,
-        "usdg": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
-        "osTreasury": "0x18A0a42E554877602606c981F466E72919F1B072",
-        "matchesCanonicalTreasury": true
-      },
-      "trackedIn": "ORDER-0008 Task 2"
+      "escrowDriver": "0xe8BacFf5f7d4f6dEa502629363184023966B057f",
+      "escrowDriverV2": "0xBC6b81767e561a82a444E31c508A385b996ee679",
+      "x402ProofDriver": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+      "mismatchDetected": false,
+      "status": "LIVE_AND_WIRED_ON_4663"
     }
   },
   "revokedOrDeprecatedAddressesDoNotUse": [
@@ -774,6 +771,12 @@
       "identityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
       "matchesActiveV310IdentityRegistry": false,
       "reason": "Points to empty v3.1.1 sidecar ERC8004IdentityRegistry instead of active v3.1.0 0x29C2D5d592288ac73284e191A1396606AD1dD9A8; NOT promoted as active pending ORDER-0008 fix."
+    },
+    "ERC8004ReputationRegistry_0x7B2A": {
+      "address": "0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46",
+      "identityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
+      "supersededBy": "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0",
+      "reason": "Pointed to empty v3.1.1 sidecar ERC8004IdentityRegistry."
     }
   }
 }

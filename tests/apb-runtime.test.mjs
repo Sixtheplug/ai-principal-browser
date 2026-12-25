@@ -2278,7 +2278,7 @@ test("ORDER-0005: v3.1.1-hybrid config parity & Glass UI workLoop / stateSync pa
   assert.equal(cfg.deployments.manifestVersion, "3.1.1-hybrid");
   assert.equal(cfg.deployments.externalLiquidityBridgeDriver, "0x941BDD1AA614DA9485E6236F6233232f73058614");
   assert.equal(cfg.deployments.subAgentEscrowDriverV2, "0xBC6b81767e561a82a444E31c508A385b996ee679");
-  assert.equal(cfg.deployments.erc8004ReputationRegistry, "0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46");
+  assert.equal(cfg.deployments.erc8004ReputationRegistry, "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0");
   assert.equal(cfg.deployments.teeAttestationValidator, "0x589b211351AEEeb10e991a59a8247037Ad5624a5");
 
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -2315,7 +2315,7 @@ test("ORDER-0006: signer-worker allows 4 promoted v3.1.1 drop-ins with valid sel
     const validCalls = [
       ["0x941BDD1AA614DA9485E6236F6233232f73058614", "0xca8d8681" + "0".repeat(128)],
       ["0xBC6b81767e561a82a444E31c508A385b996ee679", "0xfabcecac" + "0".repeat(128)],
-      ["0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46", "0x0e4603b8" + "0".repeat(128)],
+      ["0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0", "0x0e4603b8" + "0".repeat(128)],
       ["0x589b211351AEEeb10e991a59a8247037Ad5624a5", "0x980dbf03" + "0".repeat(128)],
     ];
     for (const [to, data] of validCalls) {

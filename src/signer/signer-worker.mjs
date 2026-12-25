@@ -45,7 +45,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     // Promoted v3.1.1-hybrid drop-ins (ORDER-0006)
     "0x941bdd1aa614da9485e6236f6233232f73058614", // ExternalLiquidityBridgeDriver (v3.1.1)
     "0xbc6b81767e561a82a444e31c508a385b996ee679", // SubAgentEscrowDriverV2 (v3.1.1)
-    "0x7b2ad15edbc775d5adf8de50536dfe161ce5dd46", // ERC8004ReputationRegistry (v3.1.1)
+    "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0", // ERC8004ReputationRegistry (v3.1.1)
     "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
     "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069", // X402SettlementProofDriver (ORDER-0008)
   ].map((a) => a.toLowerCase())
@@ -112,7 +112,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // Promoted v3.1.1-hybrid drop-ins (ORDER-0006)
   "0x941bdd1aa614da9485e6236f6233232f73058614": new Set(["0xca8d8681"]), // ExternalLiquidityBridgeDriver: bridgeOut
   "0xbc6b81767e561a82a444e31c508a385b996ee679": new Set(["0xfabcecac", "0x46ffbd65", "0x21336410", "0x5a7e0dd8"]), // SubAgentEscrowDriverV2: createEscrow, submitDeliverable, settleEscrow, disputeDeliverable
-  "0x7b2ad15edbc775d5adf8de50536dfe161ce5dd46": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry: postFeedback
+  "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry: postFeedback
   "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator: submitVerifiedQuote, submitDcapQuote
   "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069": new Set(["0x4766f817"]), // X402SettlementProofDriver: settleX402Payment
 };

@@ -29,7 +29,7 @@
     "principalRiskKernel": "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad",
     "externalLiquidityBridgeDriver": "0x941BDD1AA614DA9485E6236F6233232f73058614",
     "subAgentEscrowDriverV2": "0xBC6b81767e561a82a444E31c508A385b996ee679",
-    "erc8004ReputationRegistry": "0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46",
+    "erc8004ReputationRegistry": "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0",
     "teeAttestationValidator": "0x589b211351AEEeb10e991a59a8247037Ad5624a5",
     "serviceDirectory": "0x3DcA380c19DEC315a785e0701C95e99A61acc400",
     "stateAnchor": "0x95a4023055D605FF095C5Ae763b08E89c8592A5f",
