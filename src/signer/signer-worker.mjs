@@ -35,7 +35,13 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1", // LighterHedgeDriver
     "0xe8bacff5f7d4f6dea502629363184023966b057f", // SubAgentEscrowDriver
+    "0xcc0a7b146f42691eca0cabe3bcfa71aa6bc9ec4d", // SubAgentEscrowDriverV2
     "0x250baacc9ea93fe166a00970e87bf05373214378", // MorphoYieldDriver
+    "0x47c9ee793c4bce51eeb006cd0507bb2248282486", // ExternalLiquidityBridgeDriver
+    "0x5a59d9ca990532277719160f0451a1e080f8bc50", // Stage0StipendVault
+    "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier
+    "0x95a4023055d605ff095c5ae763b08e89c8592a5f", // StateAnchor (Wave D)
+    "0x3dca380c19dec315a785e0701c95e99a61acc400", // ServiceDirectory (Wave D)
   ].map((a) => a.toLowerCase())
 );
 
@@ -75,31 +81,48 @@ function getAllowedTargets() {
   return new Set([...CANONICAL_ALLOWED_TARGETS, ...extra]);
 }
 
-// Canonical function selector allowlist per target contract (lowercase 4-byte selectors)
+// Canonical v3.1.0 function selector allowlist per target contract (lowercase 4-byte selectors)
 const CANONICAL_ALLOWED_SELECTORS = {
   // USDG
   "0x5fc5360d0400a0fd4f2af552add042d716f1d168": new Set(["0xa9059cbb", "0x095ea7b3"]), // transfer, approve
-  // OSTreasuryRouter (v3.1.0 & v3.0.0)
+  // WETH
+  "0x0bd7d308f8e1639fab988df18a8011f41eacad73": new Set(["0xd0e30db0", "0x2e1a7d4d", "0x095ea7b3", "0xa9059cbb"]), // deposit, withdraw, approve, transfer
+  // OSTreasuryRouter (v3.1.0)
   "0x18a0a42e554877602606c981f466e72919f1b072": new Set(["0x767d9568"]), // depositUsdgRevenue
-  "0x7adc3340b0e60718ff5efcf94887623f63c33357": new Set(["0x767d9568"]), // depositUsdgRevenue (v3.0.0)
-  // PrincipalEvolutionGovernor (v3.1.0 & v3.0.0)
+  // PrincipalEvolutionGovernor (v3.1.0)
   "0xdff1b887181f516e4994464b3397daf7f730d989": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // syncPrincipalTelemetry, propose, vote, execute, graduateToFullSovereignty
-  "0x61ad3fd6f593f9df987fda7e110e20d952475cf8": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]),
   // PrincipalRiskKernel (audit root)
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad": new Set(["0x9cae27d2"]), // commitAuditRoot
-  // SubAgentEscrowDriverV2 / V1
-  "0xe8bacff5f7d4f6dea502629363184023966b057f": new Set(["0x46ffbd65", "0x9cae27d2"]), // submitDeliverable, commitAuditRoot
+  // SubAgentEscrowDriver V1 & V2
+  "0xe8bacff5f7d4f6dea502629363184023966b057f": new Set(["0x46ffbd65", "0x4361b9a0", "0x9cae27d2"]), // submitDeliverable, fundEscrowUsdg, commitAuditRoot
+  "0xcc0a7b146f42691eca0cabe3bcfa71aa6bc9ec4d": new Set(["0x46ffbd65"]), // submitDeliverable
+  // Stage0StipendVault
+  "0x5a59d9ca990532277719160f0451a1e080f8bc50": new Set(["0xae233add"]), // dripStipend
+  // Wave D StateAnchor & ServiceDirectory
+  "0x95a4023055d605ff095c5ae763b08e89c8592a5f": new Set(["0xabf7d8f5"]), // anchorState
+  "0x3dca380c19dec315a785e0701c95e99a61acc400": new Set(["0x97c979e0", "0xaa8e7402"]), // registerService, setServiceActive
+  // PrincipalOSToken (POS)
+  "0x5923627786724b216080cd7946b1c7fec7908e4f": new Set(["0xa9059cbb", "0x095ea7b3"]), // transfer, approve
 };
 
 function getExtraAllowedSelectors() {
   const raw = String(process.env.WORKER_ALLOWED_SELECTORS || "").trim();
-  const out = new Set();
-  if (!raw) return out;
+  const scoped = new Map();
+  const global = new Set();
+  if (!raw) return { scoped, global };
   for (const item of raw.split(",")) {
     const s = item.trim().toLowerCase();
-    if (/^0x[0-9a-f]{8}$/.test(s)) out.add(s);
+    if (s.includes(":")) {
+      const [t, sel] = s.split(":");
+      if (/^0x[0-9a-f]{40}$/.test(t) && /^0x[0-9a-f]{8}$/.test(sel)) {
+        if (!scoped.has(t)) scoped.set(t, new Set());
+        scoped.get(t).add(sel);
+      }
+    } else if (/^0x[0-9a-f]{8}$/.test(s)) {
+      global.add(s);
+    }
   }
-  return out;
+  return { scoped, global };
 }
 
 function enforceWorkerPolicy(tx) {
@@ -123,15 +146,22 @@ function enforceWorkerPolicy(tx) {
     throw new Error(`WORKER_POLICY_DENIED: target ${to} is not in canonical allowlist`);
   }
 
+  // Reject truncated non-empty calldata (#8)
+  if (data && data !== "0x" && data.length < 10) {
+    throw new Error(`WORKER_POLICY_SELECTOR_DENIED: truncated calldata (${data.length} chars) on ${to}`);
+  }
+
   // Selector-level policy check (always on; WORKER_DISABLE_POLICY is permanently removed)
   if (data && data !== "0x" && data.length >= 10) {
     const selector = data.slice(0, 10);
     const targetAllow = CANONICAL_ALLOWED_SELECTORS[to];
-    const extraSelectors = getExtraAllowedSelectors();
-    if (targetAllow && !targetAllow.has(selector) && !extraSelectors.has(selector)) {
+    const { scoped, global } = getExtraAllowedSelectors();
+    const scopedAllow = scoped.get(to);
+    const inExtra = Boolean((scopedAllow && scopedAllow.has(selector)) || global.has(selector));
+    if (targetAllow && !targetAllow.has(selector) && !inExtra) {
       throw new Error(`WORKER_POLICY_SELECTOR_DENIED: selector ${selector} is not allowed on ${to}`);
     }
-    if (!targetAllow && extraSelectors.size > 0 && !extraSelectors.has(selector)) {
+    if (!targetAllow && (global.size > 0 || scoped.size > 0) && !inExtra) {
       throw new Error(`WORKER_POLICY_SELECTOR_DENIED: selector ${selector} is not allowed on ${to}`);
     }
   }

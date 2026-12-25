@@ -51,7 +51,32 @@ export async function callX402Compute({
   }
 
   const challengeHeader = firstRes.headers.get("payment-required");
-  const challenge = decodeX402Header(challengeHeader);
+  let challenge = decodeX402Header(challengeHeader);
+  if (!challenge) {
+    try {
+      const jsonBody = await firstRes.clone().json();
+      if (jsonBody && jsonBody.x402Version === 2 && jsonBody.network && jsonBody.asset) {
+        challenge = {
+          ...jsonBody,
+          amount: jsonBody.amount ?? jsonBody.amountUsdg6 ?? "0",
+          resource: jsonBody.resource || { url: String(url) },
+          splits: {
+            principal: jsonBody.splits?.principal || {
+              to: jsonBody.payTo || jsonBody.splits?.payTo || "",
+              amount: jsonBody.splits?.principalNetUsdg6 || "0",
+            },
+            osTreasury: jsonBody.splits?.osTreasury && typeof jsonBody.splits.osTreasury === "object"
+              ? jsonBody.splits.osTreasury
+              : {
+                  to: jsonBody.osTreasury || jsonBody.splits?.osTreasury || "",
+                  amount: jsonBody.splits?.osTreasuryUsdg6 || "0",
+                  bucket: 0,
+                },
+          },
+        };
+      }
+    } catch {}
+  }
   if (!challenge) {
     throw new Error("MISSING_OR_INVALID_PAYMENT_REQUIRED_HEADER");
   }

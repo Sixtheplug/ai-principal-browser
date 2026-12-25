@@ -3,7 +3,7 @@ import net from "node:net";
 const MAX_DATA_URI_BYTES = 16 * 1024;
 
 function isPrivateOrLocalHostname(hostname) {
-  const h = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  const h = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (!h) return true;
   if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true;
   if (h === "169.254.169.254" || h === "metadata.google.internal") return true;
@@ -22,6 +22,7 @@ function isPrivateOrLocalHostname(hostname) {
   if (ipType === 6) {
     if (h === "::1" || h === "::") return true;
     if (h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:")) return true;
+    if (h.startsWith("::ffff:") || h.startsWith("64:ff9b::")) return true;
     return false;
   }
   return false;

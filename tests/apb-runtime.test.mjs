@@ -2027,3 +2027,155 @@ test("Feedback (6): persistent daemon SQLite + submitBountyWork & createSignedJo
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Issues #7-#14 & #16 regression: hardened signer-worker, omnibox, safe-browsing, x402 JSON 402, daemon kernel fallback & Wave C1 exports", async () => {
+  const { fork } = await import("node:child_process");
+  const { resolveOmniboxUri } = await import("../src/browser/omnibox.mjs");
+  const { evaluateCounterparty } = await import("../src/browser/safe-browsing.mjs");
+  const { createBrowserDaemon, buildStrippedWorkerEnv } = await import("../src/daemon.mjs");
+  const { callX402Compute } = await import("../src/rails/x402-compute-client.mjs");
+
+  // #14: stripped worker env drops secret keys
+  const stripped = buildStrippedWorkerEnv({
+    PATH: "/usr/bin",
+    UPSTREAM_LLM_API_KEY: "sk-secret",
+    GITHUB_FEEDBACK_TOKEN: "ghp-secret",
+    AGENT_SIGNER_PRIVATE_KEY: "0xabc",
+    HOME: "/home/test",
+  });
+  assert.equal(stripped.UPSTREAM_LLM_API_KEY, undefined);
+  assert.equal(stripped.GITHUB_FEEDBACK_TOKEN, undefined);
+  assert.equal(stripped.AGENT_SIGNER_PRIVATE_KEY, undefined);
+  assert.equal(stripped.PATH, "/usr/bin");
+
+  // #11 & #16: daemon resolves valid v3.1.0 kernelAddress fallback and exposes Wave C1 modules
+  const d = createBrowserDaemon({ executionMode: "read-only", watchdogIntervalMs: 0, ledgerDbPath: ":memory:" });
+  const anchor = await d.runAuditRootAnchorCycle({ broadcast: false });
+  assert.equal(anchor.payload.to, "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad");
+  await assert.rejects(
+    () => d.runAuditRootAnchorCycle({ kernelAddress: "0x0000000000000000000000000000000000000000", broadcast: false }),
+    /INVALID_KERNEL_ADDRESS/
+  );
+  assert.equal(typeof d.resolveOmniboxUri, "function");
+  assert.equal(typeof d.evaluateCounterparty, "function");
+  assert.ok(d.originBudget);
+  assert.equal(d.stateSync.stateAnchorAddress, "0x95a4023055D605FF095C5Ae763b08E89c8592A5f");
+  d.shutdown();
+
+  // #12: omnibox blocks trailing-dot localhost, ::ffff: IPv4-mapped IPv6, and 64:ff9b:: NAT64
+  for (const bad of [
+    "https://localhost./api",
+    "https://[::ffff:127.0.0.1]/api",
+    "https://[64:ff9b::169.254.169.254]/latest",
+  ]) {
+    await assert.rejects(() => resolveOmniboxUri(bad), /SSRF_BLOCKED/i, `Expected SSRF block for ${bad}`);
+  }
+
+  // #13: safe-browsing fails closed on non-numeric reputationScore when minReputation > 0
+  const badRep = evaluateCounterparty({
+    isAttested: true,
+    reputationScore: "not-a-number",
+    minReputation: 10,
+  });
+  assert.equal(badRep.allowed, false);
+  assert.match(badRep.reasons.join(","), /INVALID_REPUTATION_SCORE/);
+
+  // #9: callX402Compute accepts hosted JSON 402 body when PAYMENT-REQUIRED header is absent
+  let paidChallenge = null;
+  let calls = 0;
+  const mockFetch = async () => {
+    calls += 1;
+    if (calls === 1) {
+      return new Response(
+        JSON.stringify({
+          x402Version: 2,
+          network: "eip155:4663",
+          asset: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+          amountUsdg6: "10000",
+          payTo: "0x5fFD27d236441190a93D7E8435bb21000b56b7be",
+          osTreasury: "0x18A0a42E554877602606c981F466E72919F1B072",
+          splits: {
+            principalNetUsdg6: "9700",
+            osTreasuryUsdg6: "300",
+            payTo: "0x5fFD27d236441190a93D7E8435bb21000b56b7be",
+            osTreasury: "0x18A0a42E554877602606c981F466E72919F1B072",
+            feeBps: 300,
+          },
+        }),
+        { status: 402, headers: { "content-type": "application/json" } }
+      );
+    }
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  const x402Out = await callX402Compute({
+    url: "https://www.autonomousprincipal.com/api/x402/market-snapshot",
+    method: "GET",
+    maxUsdg6: "20000",
+    fetchFn: mockFetch,
+    payFn: async (ch) => {
+      paidChallenge = ch;
+      return {
+        resourceUrl: ch.resource.url,
+        network: ch.network,
+        asset: ch.asset,
+        amount: ch.amount,
+        treasuryFeePaid: ch.splits.osTreasury.amount,
+        principalNetPaid: ch.splits.principal.amount,
+        treasuryRecipient: ch.splits.osTreasury.to,
+        principalRecipient: ch.splits.principal.to,
+        txHash: "0x" + "cc".repeat(32),
+      };
+    },
+  });
+  assert.equal(x402Out.response.status, 200);
+  assert.equal(paidChallenge.amount, "10000");
+  assert.equal(paidChallenge.splits.osTreasury.amount, "300");
+
+  // #7, #8, #10: signer-worker rejects revoked v3.0.0 targets & truncated calldata, allows v3.1.0 Wave-3/D targets
+  const workerPath = new URL("../src/signer/signer-worker.mjs", import.meta.url).pathname;
+  const child = fork(workerPath, [], {
+    env: {
+      PATH: process.env.PATH,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+    },
+    silent: true,
+  });
+  const sendWorker = (msg) =>
+    new Promise((resolve) => {
+      const id = Math.floor(Math.random() * 1e9);
+      const onMsg = (m) => {
+        if (m.id === id) {
+          child.off("message", onMsg);
+          resolve(m);
+        }
+      };
+      child.on("message", onMsg);
+      child.send({ id, ...msg });
+    });
+  try {
+    const truncated = await sendWorker({
+      type: "sign_and_send",
+      to: "0x95a4023055D605FF095C5Ae763b08E89c8592A5f",
+      data: "0x1234",
+      value: "0",
+      chainId: 4663,
+      broadcast: false,
+    });
+    assert.equal(truncated.ok, false);
+    assert.match(truncated.error, /TRUNCATED_CALLDATA|POLICY/i);
+
+    const revoked = await sendWorker({
+      type: "sign_and_send",
+      to: "0x7ADc83B4eD096935453C5F2e9bD5bE1588d73357",
+      data: "0xa9059cbb" + "0".repeat(128),
+      value: "0",
+      chainId: 4663,
+      broadcast: false,
+    });
+    assert.equal(revoked.ok, false);
+    assert.match(revoked.error, /POLICY|DENIED|NOT_ALLOWED/i);
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+

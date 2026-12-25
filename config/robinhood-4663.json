@@ -25,6 +25,7 @@
     "entryPointV08": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
     "safe4337ModuleV03": "0x75cf11467937ce3F2f357CE24ffc3DBF8fD5c226",
     "chainlinkDataStreamsVerifier": "0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7",
+    "principalRiskKernel": "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad",
     "rhAssetsApi": "https://api.robinhood.com/rhj/assets"
   },
   "lighterRh": {

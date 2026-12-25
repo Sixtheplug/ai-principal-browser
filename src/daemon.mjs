@@ -26,12 +26,22 @@ import {
   signTrybotReceipt,
   buildBountySubmissionPayload,
 } from "./evolution/extension-loop.mjs";
+import { resolveOmniboxUri } from "./browser/omnibox.mjs";
+import { evaluateCounterparty } from "./browser/safe-browsing.mjs";
+import { OriginBudgetGuard } from "./rails/origin-budget.mjs";
+import {
+  LIVE_STATE_ANCHOR_4663,
+  createEncryptedStateBundle,
+  resurrectStateBundle,
+  buildAnchorStateCalldata,
+} from "./state/state-sync.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
 const SIGNER_WORKER_PATH = path.join(__dirname, "signer", "signer-worker.mjs");
 const SECRET_ENV_PATTERN = /(KEY|SECRET|TOKEN|SIGNER|SCHNORR|MNEMONIC|SEED|PASSWORD|CREDENTIAL|AUTH)/i;
 const DEFAULT_MERCHANT_PRINCIPAL = "0xdff1b887181f516e4994464b3397DAf7F730D989";
+const CANONICAL_PRINCIPAL_RISK_KERNEL_4663 = "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad";
 
 export function buildStrippedWorkerEnv(sourceEnv = process.env) {
   const clean = {};
@@ -79,6 +89,7 @@ export function createBrowserDaemon({
   });
   const extensions = new ExtensionRegistry();
   const canary = new AutonomousCanaryController({ canaryDbPath, ...canaryConfig });
+  const originBudget = new OriginBudgetGuard();
 
   let lastLiveChain = null;
   let lastLiveChainAtMs = 0;
@@ -98,7 +109,9 @@ export function createBrowserDaemon({
     }
     if (signerWorker && !signerWorker.killed) return signerWorker;
     const worker = fork(SIGNER_WORKER_PATH, [], {
-      env: signerWorkerEnv ? { ...buildStrippedWorkerEnv(process.env), ...signerWorkerEnv } : { ...process.env },
+      env: signerWorkerEnv
+        ? { ...buildStrippedWorkerEnv(process.env), ...signerWorkerEnv }
+        : buildStrippedWorkerEnv(process.env),
       stdio: ["ignore", "ignore", "inherit", "ipc"],
     });
     worker.on("message", (msg) => {
@@ -826,7 +839,20 @@ export function createBrowserDaemon({
     return resp;
   }
 
-  async function runAuditRootAnchorCycle({ kernelAddress = cfg.deployments?.principalRiskKernel, submitFn = null, broadcast = false } = {}) {
+  async function runAuditRootAnchorCycle({
+    kernelAddress = process.env.PRINCIPAL_KERNEL_ADDRESS ||
+      cfg.deployments?.principalRiskKernel ||
+      CANONICAL_PRINCIPAL_RISK_KERNEL_4663,
+    submitFn = null,
+    broadcast = false,
+  } = {}) {
+    if (
+      !kernelAddress ||
+      !/^0x[0-9a-fA-F]{40}$/.test(kernelAddress) ||
+      /^0x0{40}$/i.test(kernelAddress)
+    ) {
+      throw new Error("INVALID_KERNEL_ADDRESS: runAuditRootAnchorCycle requires a non-zero 0x address");
+    }
     const payload = devtools.buildCommitAuditRootPayload(kernelAddress);
     if (mode === "live" && broadcast) {
       return dispatchSpotTx({
@@ -958,6 +984,15 @@ export function createBrowserDaemon({
     merchant,
     extensions,
     canary,
+    originBudget,
+    resolveOmniboxUri,
+    evaluateCounterparty,
+    stateSync: {
+      stateAnchorAddress: LIVE_STATE_ANCHOR_4663,
+      createEncryptedStateBundle,
+      resurrectStateBundle,
+      buildAnchorStateCalldata,
+    },
   };
 }
 

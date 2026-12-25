@@ -29,7 +29,10 @@ export function evaluateCounterparty({
 
   const rep = Number(reputationScore);
   const minRep = Number(minReputation);
-  if (Number.isFinite(rep) && Number.isFinite(minRep) && rep < minRep) {
+  if (Number.isFinite(minRep) && minRep > 0 && !Number.isFinite(rep)) {
+    blocked = true;
+    reasons.push("INVALID_REPUTATION_SCORE");
+  } else if (Number.isFinite(rep) && Number.isFinite(minRep) && rep < minRep) {
     blocked = true;
     reasons.push(`REPUTATION_BELOW_MIN:${rep}<${minRep}`);
   } else if (Number.isFinite(rep) && rep === 0 && minRep <= 0 && !blocked) {
