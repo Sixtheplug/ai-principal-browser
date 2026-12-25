@@ -84,10 +84,21 @@ export function createBrowserDaemon({
   canaryConfig = {},
   signerWorkerEnv = null,
   fetchFn = fetch,
+  skipRpcSsrfCheck = false,
+  autoStartStateSync = true,
+  stateSyncIntervalSec = 3600,
 } = {}) {
   const mode = String(executionMode || "read-only").toLowerCase() === "live" ? "live" : "read-only";
   const cfg = loadConfig();
   const targetRpc = rpcUrl || process.env.ROBINHOOD_RPC_URL || cfg.mainnet.rpcUrl;
+  const guardedRpcFetch = async (url, init) => {
+    if (!skipRpcSsrfCheck) {
+      const urlStr = typeof url === "string" ? url : url instanceof URL ? url.toString() : String(url?.url || "");
+      await resolveOmniboxUri(urlStr, { skipDnsCheck: fetchFn !== fetch });
+    }
+    return fetchFn(url, init);
+  };
+  let isShutdown = false;
   const perception = new DualZonePerceptionEngine();
   const devtools = new CryptographicDevTools(auditDbPath);
   const ledger = new PrincipalLedger({ dbPath: ledgerDbPath, chainId: cfg.mainnet.chainId });
@@ -479,7 +490,7 @@ export function createBrowserDaemon({
   }
 
   async function runPerceptionCycle() {
-    const live = await readLiveRobinhoodState({ rpcUrl: targetRpc, sovereignAccountAddress, fetchFn });
+    const live = await readLiveRobinhoodState({ rpcUrl: targetRpc, sovereignAccountAddress, fetchFn: guardedRpcFetch });
     lastLiveChain = live;
     lastLiveChainAtMs = Date.now();
 
@@ -543,7 +554,7 @@ export function createBrowserDaemon({
     }
     let resolvedNav = navUsd18;
     if (resolvedNav === null || resolvedNav === undefined) {
-      const sheet = lastBalanceSheet || (await readPortfolioBalances({ rpcUrl: targetRpc, sovereignAccountAddress, fetchFn }));
+      const sheet = lastBalanceSheet || (await readPortfolioBalances({ rpcUrl: targetRpc, sovereignAccountAddress, fetchFn: guardedRpcFetch }));
       resolvedNav = BigInt(Math.floor(Number(sheet.navUsd || 0) * 1e6)) * 10n ** 12n;
     }
     const unsignedTx = buildSyncPrincipalTelemetryCalldata({
@@ -752,7 +763,7 @@ export function createBrowserDaemon({
       lastBalanceSheet = await readPortfolioBalances({
         rpcUrl: targetRpc,
         sovereignAccountAddress,
-        fetchFn,
+        fetchFn: guardedRpcFetch,
       });
       lastBalanceSheetAtMs = Date.now();
     }
@@ -761,7 +772,7 @@ export function createBrowserDaemon({
       try {
         const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0x29C2D5d592288ac73284e191A1396606AD1dD9A8";
         const addrArg = sovereignAccountAddress.toLowerCase().replace(/^0x/, "").padStart(64, "0");
-        const idRes = await fetchFn(targetRpc, {
+        const idRes = await guardedRpcFetch(targetRpc, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -786,7 +797,7 @@ export function createBrowserDaemon({
     }
     let governorTelemetry = null;
     if (resolvedAgentId && Number.isInteger(Number(resolvedAgentId)) && Number(resolvedAgentId) >= 1) {
-      const onchain = await readGovernorTelemetryState({ rpcUrl: targetRpc, agentId: resolvedAgentId, fetchFn });
+      const onchain = await readGovernorTelemetryState({ rpcUrl: targetRpc, agentId: resolvedAgentId, fetchFn: guardedRpcFetch });
       const currentNavUsd18 = BigInt(Math.floor(Number(lastBalanceSheet.navUsd || 0) * 1e6)) * 10n ** 12n;
       const pendingSyncTx = buildSyncPrincipalTelemetryCalldata({
         agentId: resolvedAgentId,
@@ -889,7 +900,7 @@ export function createBrowserDaemon({
     kernelAddress = null,
     agentId: targetAgentId = agentId,
     factoryAddress = cfg.deployments?.principalAccountFactory || CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663,
-    rpcFetch = fetchFn,
+    rpcFetch = guardedRpcFetch,
     submitFn = null,
     broadcast = false,
   } = {}) {
@@ -1020,6 +1031,7 @@ export function createBrowserDaemon({
     harnessVersion = "3.1.1-hybrid",
     contract = LIVE_STATE_ANCHOR_4663,
   } = {}) {
+    if (isShutdown) return null;
     const effectiveAgentId = Number(agentIdOverride || 0);
     const effectiveStateObj = stateObj || {
       auditChain: devtools.verifyChain(),
@@ -1056,10 +1068,16 @@ export function createBrowserDaemon({
     return entry;
   }
 
-  function startStateSyncLoop({ intervalSec = 3600, ...opts } = {}) {
+  function startStateSyncLoop({ intervalSec = 3600, runImmediately = false, ...opts } = {}) {
     if (stateSyncTimer) return stateSyncTimer;
+    if (runImmediately) {
+      Promise.resolve()
+        .then(() => (isShutdown ? null : runStateSyncCycle(opts)))
+        .catch(() => {});
+    }
     const ms = Math.max(1000, Number(intervalSec || 3600) * 1000);
     stateSyncTimer = setInterval(() => {
+      if (isShutdown) return;
       runStateSyncCycle(opts).catch(() => {});
     }, ms);
     stateSyncTimer.unref?.();
@@ -1149,6 +1167,7 @@ export function createBrowserDaemon({
   }
 
   function shutdown() {
+    isShutdown = true;
     stopWatchdog();
     stopAuditRootAnchorLoop();
     stopStateSyncLoop();
@@ -1181,6 +1200,10 @@ export function createBrowserDaemon({
     } catch {
       // already closed
     }
+  }
+
+  if (autoStartStateSync) {
+    startStateSyncLoop({ intervalSec: stateSyncIntervalSec, runImmediately: true });
   }
 
   return {

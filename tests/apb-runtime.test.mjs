@@ -2274,7 +2274,7 @@ test("Issues #36-#39 shipped features: atomic budget + DNS SSRF + stateSync loop
     }
     return new Response(JSON.stringify({ jobs: [] }), { status: 200 });
   };
-  const d = createBrowserDaemon({ executionMode: "read-only", watchdogIntervalMs: 0, ledgerDbPath: ":memory:", fetchFn: mockWorkFetch });
+  const d = createBrowserDaemon({ executionMode: "read-only", watchdogIntervalMs: 0, autoStartStateSync: false, ledgerDbPath: ":memory:", fetchFn: mockWorkFetch });
   const syncEntry = await d.runStateSyncCycle({ agentIdOverride: 1 });
   assert.ok(syncEntry.stateRoot && syncEntry.selector === "0xabf7d8f5");
   assert.equal(d.getStateSyncHistory().length, 1);
@@ -2970,6 +2970,78 @@ test("ORDER-0016: default-on SSRF/counterparty gates (#66), Stage0StipendVault s
   for (const sel of ["0x66e305fd", "0x4a144710", "0x95470227", "0xa8c93c17", "0x7b8a5e27"]) {
     assert.ok(bpSrc.includes(sel), `Expected Stage0StipendVault selector ${sel} in bootstrap-principal.mjs`);
   }
+});
+
+test("ORDER-0017: outbound RPC SSRF gating via resolveOmniboxUri & boot-time non-blocking StateAnchor sync (#66)", async () => {
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+  const stubRpcFetch = async (_url, init) => {
+    const req = JSON.parse(init?.body || "{}");
+    const method = req?.method;
+    let result = "0x" + "0".repeat(64);
+    if (method === "eth_chainId") result = "0x1237"; // 4663
+    else if (method === "eth_getCode") result = "0x6000";
+    else if (method === "eth_getBalance") result = "0x0";
+    else if (method === "eth_call") result = "0x" + "0000000000000000000000000000000000000000000000000000000000000001".repeat(6);
+    return { ok: true, json: async () => ({ jsonrpc: "2.0", id: req?.id ?? 1, result }) };
+  };
+
+  // 1) Outbound RPC rejects private/SSRF HTTPS host and HTTP protocol fail-closed by default
+  const ssrfHttps = createBrowserDaemon({
+    executionMode: "read-only",
+    rpcUrl: "https://127.0.0.1/rpc",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    autoStartStateSync: false,
+    fetchFn: stubRpcFetch,
+  });
+  await assert.rejects(() => ssrfHttps.runPerceptionCycle(), /SSRF_BLOCKED_HOST/);
+  ssrfHttps.shutdown();
+
+  const ssrfHttp = createBrowserDaemon({
+    executionMode: "read-only",
+    rpcUrl: "http://127.0.0.1:8545",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    autoStartStateSync: false,
+    fetchFn: stubRpcFetch,
+  });
+  await assert.rejects(() => ssrfHttp.runPerceptionCycle(), /SSRF_BLOCKED_PROTOCOL/);
+  ssrfHttp.shutdown();
+
+  // Explicit opt-out allows local test mock RPCs when requested
+  const optedOut = createBrowserDaemon({
+    executionMode: "read-only",
+    rpcUrl: "http://127.0.0.1:8545",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    autoStartStateSync: false,
+    skipRpcSsrfCheck: true,
+    fetchFn: stubRpcFetch,
+  });
+  const optOutRes = await optedOut.runPerceptionCycle();
+  assert.ok(optOutRes?.live);
+  assert.equal(optedOut.getStateSyncHistory().length, 0);
+  optedOut.shutdown();
+
+  // 2) Boot-time StateAnchor sync loop starts non-blockingly by default and populates stateSyncHistory
+  const booted = createBrowserDaemon({
+    executionMode: "read-only",
+    rpcUrl: "https://mock.invalid",
+    agentId: 1,
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    fetchFn: stubRpcFetch,
+  });
+  await new Promise((r) => setTimeout(r, 20));
+  const history = booted.getStateSyncHistory();
+  assert.ok(history.length >= 1, "Expected boot-time stateSyncHistory to populate automatically");
+  assert.equal(history[0].selector, "0xabf7d8f5");
+  assert.equal(history[0].agentId, 1);
+  const tel = await booted.getTelemetry();
+  assert.ok(Array.isArray(tel.stateSyncHistory) && tel.stateSyncHistory.length >= 1);
+  booted.shutdown();
+  // Post-shutdown runStateSyncCycle must be a clean no-op
+  assert.equal(await booted.runStateSyncCycle(), null);
 });
 
 
