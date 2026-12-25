@@ -2439,6 +2439,64 @@ test("ORDER-0008: signer-worker allows settleX402Payment on X402SettlementProofD
   }
 });
 
+test("ORDER-0010: signer-worker hard-blocks depositLighterMargin (0xf1fc26e2) on v3.1.0 PrincipalRiskKernel even with WORKER_ALLOWED_SELECTORS", async () => {
+  const { fork } = await import("node:child_process");
+  const workerPath = new URL("../src/signer/signer-worker.mjs", import.meta.url).pathname;
+  const child = fork(workerPath, [], {
+    env: {
+      PATH: process.env.PATH,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+      WORKER_ALLOWED_SELECTORS: "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad:0xf1fc26e2",
+    },
+    silent: true,
+  });
+  const sendWorker = (msg) =>
+    new Promise((resolve) => {
+      const id = Math.floor(Math.random() * 1e9);
+      const onMsg = (m) => {
+        if (m.id === id) {
+          child.off("message", onMsg);
+          resolve(m);
+        }
+      };
+      child.on("message", onMsg);
+      child.send({ id, ...msg });
+    });
+  try {
+    const blocked = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad",
+        data: "0xf1fc26e2" + "0".repeat(192),
+        value: "0",
+        chainId: 4663,
+      },
+      broadcast: false,
+    });
+    assert.equal(blocked.ok, false);
+    assert.match(blocked.error, /depositLighterMargin|WORKER_POLICY_SELECTOR_DENIED/);
+
+    const okAuditRoot = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad",
+        data: "0x9cae27d2" + "0".repeat(128),
+        value: "0",
+        chainId: 4663,
+        nonce: 0,
+        gasLimit: "100000",
+        maxFeePerGas: "30000000",
+        maxPriorityFeePerGas: "0",
+      },
+      broadcast: false,
+    });
+    assert.equal(okAuditRoot.ok, true, `Expected commitAuditRoot allow, got ${okAuditRoot.error}`);
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+
+
 
 
 

@@ -166,6 +166,12 @@ function enforceWorkerPolicy(tx) {
   // Selector-level policy check (always on; WORKER_DISABLE_POLICY is permanently removed)
   if (data && data !== "0x" && data.length >= 10) {
     const selector = data.slice(0, 10);
+    // Hard-block depositLighterMargin (0xf1fc26e2) on unmigrated v3.1.0 PrincipalRiskKernel clones (#25)
+    if (to === "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad" && selector === "0xf1fc26e2") {
+      throw new Error(
+        `WORKER_POLICY_SELECTOR_DENIED: depositLighterMargin (0xf1fc26e2) blocked on unmigrated v3.1.0 PrincipalRiskKernel (${to}) — misroutes margin to deployer (#25)`
+      );
+    }
     const targetAllow = CANONICAL_ALLOWED_SELECTORS[to];
     const { scoped, global } = getExtraAllowedSelectors();
     const scopedAllow = scoped.get(to);
