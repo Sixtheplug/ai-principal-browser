@@ -2491,7 +2491,7 @@ test("ORDER-0010: signer-worker hard-blocks depositLighterMargin (0xf1fc26e2) on
     const okAuditRoot = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad",
+        to: "0x93b17f15E94fd6E4B406a8Bd11592a69B3FACc57", // Principal #1 v3.1.0 clone
         data: "0x9cae27d2" + "0".repeat(128),
         value: "0",
         chainId: 4663,
@@ -2502,7 +2502,118 @@ test("ORDER-0010: signer-worker hard-blocks depositLighterMargin (0xf1fc26e2) on
       },
       broadcast: false,
     });
-    assert.equal(okAuditRoot.ok, true, `Expected commitAuditRoot allow, got ${okAuditRoot.error}`);
+    assert.equal(okAuditRoot.ok, true, `Expected commitAuditRoot allow on clone, got ${okAuditRoot.error}`);
+
+    const blockedTemplateAudit = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad", // locked v3.1.0 template
+        data: "0x9cae27d2" + "0".repeat(128),
+        value: "0",
+        chainId: 4663,
+        nonce: 0,
+        gasLimit: "100000",
+        maxFeePerGas: "30000000",
+        maxPriorityFeePerGas: "0",
+      },
+      broadcast: false,
+    });
+    assert.equal(blockedTemplateAudit.ok, false);
+    assert.match(blockedTemplateAudit.error, /WORKER_POLICY_SELECTOR_DENIED/);
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
+
+test("ORDER-0013: signer-worker hard-blocks depositLighterMargin on template + live Principal #1/#2 clones and blocks commitAuditRoot on template even with env overrides", async () => {
+  const { fork } = await import("node:child_process");
+  const path = await import("node:path");
+  const workerPath = path.resolve("src/signer/signer-worker.mjs");
+  const template = "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad";
+  const clone1 = "0x93b17f15E94fd6E4B406a8Bd11592a69B3FACc57";
+  const clone2 = "0xb784368541D014929C5D4e4d6d129CaE624AB884";
+  const child = fork(workerPath, [], {
+    env: {
+      PATH: process.env.PATH,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "11".repeat(32),
+      ROBINHOOD_RPC_URL: "https://rpc.mainnet.chain.robinhood.com",
+      WORKER_ALLOWED_TARGETS: `${template},${clone1},${clone2}`,
+      WORKER_ALLOWED_SELECTORS: `${template}:0xf1fc26e2,${clone1}:0xf1fc26e2,${clone2}:0xf1fc26e2,${template}:0x9cae27d2,0xf1fc26e2`,
+    },
+    stdio: ["pipe", "pipe", "pipe", "ipc"],
+  });
+  let seq = 0;
+  const sendWorker = (msg) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => reject(new Error("WORKER_TIMEOUT")), 5000);
+      const onMsg = (m) => {
+        if (m && m.id === id) {
+          clearTimeout(timer);
+          child.off("message", onMsg);
+          resolve(m);
+        }
+      };
+      child.on("message", onMsg);
+      child.send({ id, ...msg });
+    });
+  try {
+    // depositLighterMargin (0xf1fc26e2) MUST fail closed on template AND both live clones
+    for (const target of [template, clone1, clone2]) {
+      const res = await sendWorker({
+        type: "sign_and_send",
+        tx: {
+          to: target,
+          data: "0xf1fc26e2" + "0".repeat(192),
+          value: "0",
+          chainId: 4663,
+          nonce: 0,
+          gasLimit: "100000",
+          maxFeePerGas: "30000000",
+          maxPriorityFeePerGas: "0",
+        },
+        broadcast: false,
+      });
+      assert.equal(res.ok, false, `Expected depositLighterMargin block on ${target}`);
+      assert.match(res.error, /WORKER_POLICY_SELECTOR_DENIED/);
+    }
+
+    // commitAuditRoot (0x9cae27d2) MUST fail closed on locked template even with env override
+    const tplAudit = await sendWorker({
+      type: "sign_and_send",
+      tx: {
+        to: template,
+        data: "0x9cae27d2" + "0".repeat(128),
+        value: "0",
+        chainId: 4663,
+        nonce: 0,
+        gasLimit: "100000",
+        maxFeePerGas: "30000000",
+        maxPriorityFeePerGas: "0",
+      },
+      broadcast: false,
+    });
+    assert.equal(tplAudit.ok, false);
+    assert.match(tplAudit.error, /WORKER_POLICY_SELECTOR_DENIED/);
+
+    // commitAuditRoot (0x9cae27d2) MUST succeed on both live Principal #1 & #2 clones
+    for (const clone of [clone1, clone2]) {
+      const okRes = await sendWorker({
+        type: "sign_and_send",
+        tx: {
+          to: clone,
+          data: "0x9cae27d2" + "0".repeat(128),
+          value: "0",
+          chainId: 4663,
+          nonce: 0,
+          gasLimit: "100000",
+          maxFeePerGas: "30000000",
+          maxPriorityFeePerGas: "0",
+        },
+        broadcast: false,
+      });
+      assert.equal(okRes.ok, true, `Expected commitAuditRoot allow on ${clone}, got ${okRes.error}`);
+    }
   } finally {
     child.kill("SIGTERM");
   }

@@ -48,8 +48,19 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0", // ERC8004ReputationRegistry (v3.1.1)
     "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
     "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069", // X402SettlementProofDriver (ORDER-0008)
+    "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57", // Principal #1 v3.1.0 kernel clone (ORDER-0013)
+    "0xb784368541d014929c5d4e4d6d129cae624ab884", // Principal #2 v3.1.0 kernel clone (ORDER-0013)
   ].map((a) => a.toLowerCase())
 );
+
+const V310_KERNEL_TEMPLATE = "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad";
+const V310_PRINCIPAL_1_KERNEL_CLONE = "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57";
+const V310_PRINCIPAL_2_KERNEL_CLONE = "0xb784368541d014929c5d4e4d6d129cae624ab884";
+const V310_UNMIGRATED_LIGHTER_KERNELS = new Set([
+  V310_KERNEL_TEMPLATE,
+  V310_PRINCIPAL_1_KERNEL_CLONE,
+  V310_PRINCIPAL_2_KERNEL_CLONE,
+]);
 
 let cachedWallet = null;
 let cachedLighterKey = null;
@@ -97,8 +108,11 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x18a0a42e554877602606c981f466e72919f1b072": new Set(["0x767d9568"]), // depositUsdgRevenue
   // PrincipalEvolutionGovernor (v3.1.0)
   "0xdff1b887181f516e4994464b3397daf7f730d989": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // syncPrincipalTelemetry, propose, vote, execute, graduateToFullSovereignty
-  // PrincipalRiskKernel (audit root)
-  "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad": new Set(["0x9cae27d2"]), // commitAuditRoot
+  // PrincipalRiskKernel shared template (locked — no direct writes, ORDER-0013)
+  "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad": new Set(),
+  // Live unmigrated v3.1.0 PrincipalRiskKernel clones (commitAuditRoot only — depositLighterMargin hard-blocked, ORDER-0013)
+  "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57": new Set(["0x9cae27d2"]), // Principal #1 clone: commitAuditRoot
+  "0xb784368541d014929c5d4e4d6d129cae624ab884": new Set(["0x9cae27d2"]), // Principal #2 clone: commitAuditRoot
   // SubAgentEscrowDriver V1 & V2
   "0xe8bacff5f7d4f6dea502629363184023966b057f": new Set(["0x46ffbd65", "0x4361b9a0", "0x9cae27d2"]), // submitDeliverable, fundEscrowUsdg, commitAuditRoot
   "0xcc0a7b146f42691eca0cabe3bcfa71aa6bc9ec4d": new Set(["0x46ffbd65"]), // submitDeliverable
@@ -112,7 +126,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // Promoted v3.1.1-hybrid drop-ins (ORDER-0006)
   "0x941bdd1aa614da9485e6236f6233232f73058614": new Set(["0xca8d8681"]), // ExternalLiquidityBridgeDriver: bridgeOut
   "0xbc6b81767e561a82a444e31c508a385b996ee679": new Set(["0xfabcecac", "0x46ffbd65", "0x21336410", "0x5a7e0dd8"]), // SubAgentEscrowDriverV2: createEscrow, submitDeliverable, settleEscrow, disputeDeliverable
-  "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry: postFeedback
+  "0xbf110427c938752c1c20ef1268a3a151deebd1f0": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry: postFeedback
   "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator: submitVerifiedQuote, submitDcapQuote
   "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069": new Set(["0x4766f817"]), // X402SettlementProofDriver: settleX402Payment
 };
@@ -166,10 +180,16 @@ function enforceWorkerPolicy(tx) {
   // Selector-level policy check (always on; WORKER_DISABLE_POLICY is permanently removed)
   if (data && data !== "0x" && data.length >= 10) {
     const selector = data.slice(0, 10);
-    // Hard-block depositLighterMargin (0xf1fc26e2) on unmigrated v3.1.0 PrincipalRiskKernel clones (#25)
-    if (to === "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad" && selector === "0xf1fc26e2") {
+    // Hard-block depositLighterMargin (0xf1fc26e2) on v3.1.0 PrincipalRiskKernel template AND live unmigrated Principal #1 & #2 clones (#25, ORDER-0013)
+    if (V310_UNMIGRATED_LIGHTER_KERNELS.has(to) && selector === "0xf1fc26e2") {
       throw new Error(
         `WORKER_POLICY_SELECTOR_DENIED: depositLighterMargin (0xf1fc26e2) blocked on unmigrated v3.1.0 PrincipalRiskKernel (${to}) — misroutes margin to deployer (#25)`
+      );
+    }
+    // Hard-block commitAuditRoot (0x9cae27d2) on the locked shared v3.1.0 PrincipalRiskKernel template (#11, ORDER-0013)
+    if (to === V310_KERNEL_TEMPLATE && selector === "0x9cae27d2") {
+      throw new Error(
+        `WORKER_POLICY_SELECTOR_DENIED: commitAuditRoot (0x9cae27d2) blocked on locked shared v3.1.0 PrincipalRiskKernel template (${to}) — target a principal clone instead (#11)`
       );
     }
     const targetAllow = CANONICAL_ALLOWED_SELECTORS[to];
