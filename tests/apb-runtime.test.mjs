@@ -2368,6 +2368,22 @@ test("ORDER-0006: signer-worker allows 4 promoted v3.1.1 drop-ins with valid sel
   }
 });
 
+test("ORDER-0007: config/robinhood-4663.json and deployments/robinhood-4663.json parity + X402SettlementProofDriver", async () => {
+  const fs = await import("node:fs");
+  const cfg = JSON.parse(fs.readFileSync(new URL("../config/robinhood-4663.json", import.meta.url), "utf8"));
+  const dep = JSON.parse(fs.readFileSync(new URL("../deployments/robinhood-4663.json", import.meta.url), "utf8"));
+  assert.equal(cfg.deployments.manifestVersion, dep.version);
+  assert.equal(dep.version, "3.1.1-hybrid");
+  assert.equal(Object.keys(dep.contracts).length, 25);
+  assert.equal(cfg.deployments.x402SettlementProofDriver, "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069");
+  assert.equal(dep.contracts.X402SettlementProofDriver.address, cfg.deployments.x402SettlementProofDriver);
+  assert.equal(dep.contracts.ERC8004ReputationRegistry.address, cfg.deployments.erc8004ReputationRegistry);
+  assert.equal(dep.contracts.ExternalLiquidityBridgeDriver.address, cfg.deployments.externalLiquidityBridgeDriver);
+  assert.equal(dep.contracts.SubAgentEscrowDriverV2.address, cfg.deployments.subAgentEscrowDriverV2);
+  assert.equal(dep.contracts.TEEAttestationValidator.address, cfg.deployments.teeAttestationValidator);
+});
+
+
 
 
 

@@ -34,7 +34,9 @@
     "serviceDirectory": "0x3DcA380c19DEC315a785e0701C95e99A61acc400",
     "stateAnchor": "0x95a4023055D605FF095C5Ae763b08E89c8592A5f",
     "stage0StipendVault": "0x5A59D9cA990532277719160F0451a1e080F8Bc50",
-    "rhAssetsApi": "https://api.robinhood.com/rhj/assets"
+    "rhAssetsApi": "https://api.robinhood.com/rhj/assets",
+    "x402SettlementProofDriver": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+    "erc8004IdentityRegistry": "0x29C2D5d592288ac73284e191A1396606AD1dD9A8"
   },
   "lighterRh": {
     "contractAddress": "0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d",
@@ -43,10 +45,22 @@
     "wsUrl": "wss://api.rh.lighter.xyz/stream",
     "marginAsset": "USDG",
     "allowedApiKeyRanges": [
-      [4, 156],
-      [158, 254]
+      [
+        4,
+        156
+      ],
+      [
+        158,
+        254
+      ]
     ],
-    "reservedApiKeyIndexes": [0, 1, 2, 3, 157]
+    "reservedApiKeyIndexes": [
+      0,
+      1,
+      2,
+      3,
+      157
+    ]
   },
   "primaryLiquidityWindow": {
     "timezone": "Europe/Berlin",
