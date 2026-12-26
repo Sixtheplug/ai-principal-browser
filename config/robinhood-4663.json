@@ -33,7 +33,7 @@
     "teeAttestationValidator": "0x589b211351AEEeb10e991a59a8247037Ad5624a5",
     "serviceDirectory": "0x3DcA380c19DEC315a785e0701C95e99A61acc400",
     "stateAnchor": "0x95a4023055D605FF095C5Ae763b08E89c8592A5f",
-    "stage0StipendVault": "0x5A59D9cA990532277719160F0451a1e080F8Bc50",
+    "stage0StipendVault": "0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30",
     "rhAssetsApi": "https://api.robinhood.com/rhj/assets",
     "x402SettlementProofDriver": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
     "erc8004IdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5"

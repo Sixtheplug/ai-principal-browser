@@ -20,15 +20,15 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x0bd7d308f8e1639fab988df18a8011f41eacad73", // WETH
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry
     "0x18a0a42e554877602606c981f466e72919f1b072", // OSTreasuryRouter
-    "0x032276a8d8904ed1a7b6c90c87558cc362064f2c", // ERC8004ValidationRegistry
-    "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8", // DriverPackageStore
+    "0x609e2ddae15415b2204fa790f8120a36b012ba39", // ERC8004ValidationRegistry
+    "0x9f4f11c5c803380a9a4946e6eaa27f5f92c282d6", // DriverPackageStore
     "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce", // PrincipalCreditBus
     "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only)
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1", // LighterHedgeDriver
     "0xe8bacff5f7d4f6dea502629363184023966b057f", // SubAgentEscrowDriver
     "0x250baacc9ea93fe166a00970e87bf05373214378", // MorphoYieldDriver
-    "0x5a59d9ca990532277719160f0451a1e080f8bc50", // Stage0StipendVault
+    "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30", // Stage0StipendVault
     "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier (view-only)
     "0x95a4023055d605ff095c5ae763b08e89c8592a5f", // StateAnchor (Wave D)
     "0x3dca380c19dec315a785e0701c95e99a61acc400", // ServiceDirectory (Wave D)
@@ -107,9 +107,9 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // OSTreasuryRouter (v3.1.1)
   "0x18a0a42e554877602606c981f466e72919f1b072": new Set(["0x767d9568"]), // depositUsdgRevenue
   // ERC8004ValidationRegistry
-  "0x032276a8d8904ed1a7b6c90c87558cc362064f2c": new Set(["0xcfca9e66", "0xdd85c37b"]), // validationRequest, submitValidation
+  "0x609e2ddae15415b2204fa790f8120a36b012ba39": new Set(["0xcfca9e66", "0xdd85c37b"]), // validationRequest, submitValidation
   // DriverPackageStore
-  "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8": new Set(["0x6ede85a1", "0x900e92c4"]), // submitPackage, claimRoyalty
+  "0x9f4f11c5c803380a9a4946e6eaa27f5f92c282d6": new Set(["0x6ede85a1", "0x900e92c4"]), // submitPackage, claimRoyalty
   // PrincipalCreditBus
   "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
   // PrincipalBrowserPolicyModule (view-only policy guard)
@@ -123,7 +123,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // MorphoYieldDriver
   "0x250baacc9ea93fe166a00970e87bf05373214378": new Set(["0x93bd21da", "0xdbacf68a", "0xab31978f"]), // depositUsdg, withdrawUsdg, withdrawYield
   // Stage0StipendVault
-  "0x5a59d9ca990532277719160f0451a1e080f8bc50": new Set(["0xae233add"]), // dripStipend
+  "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30": new Set(["0xae233add"]), // dripStipend
   // IntelTDXDCAPVerifier (view-only verifier)
   "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2": new Set(),
   // Wave D StateAnchor & ServiceDirectory

@@ -2843,10 +2843,10 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe",
     "0x18a0a42e554877602606c981f466e72919f1b072",
     "0xa9de6799adda97bf948c598e98bbf69216ee1ea5",
-    "0x032276a8d8904ed1a7b6c90c87558cc362064f2c",
+    "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
     "0xf5cf34dee6555606d33133859dd21508fcee016b",
-    "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8",
+    "0x9f4F11C5c803380A9a4946E6eaA27F5f92c282D6",
     "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
@@ -2856,7 +2856,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1",
     "0xe8bacff5f7d4f6dea502629363184023966b057f",
     "0x250baacc9ea93fe166a00970e87bf05373214378",
-    "0x5a59d9ca990532277719160f0451a1e080f8bc50",
+    "0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30",
     "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2",
     "0x95a4023055d605ff095c5ae763b08e89c8592a5f",
     "0x3dca380c19dec315a785e0701c95e99a61acc400",
@@ -3210,6 +3210,7 @@ test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS 
 
 test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks widening locked templates / view-only contracts (#103)", async () => {
   const { fork } = await import("node:child_process");
+  const { default: path } = await import("node:path");
   const workerPath = path.resolve("src/signer/signer-worker.mjs");
   const child = fork(workerPath, [], {
     env: {

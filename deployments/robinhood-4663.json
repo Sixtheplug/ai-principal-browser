@@ -81,7 +81,7 @@
     "ERC8004ValidationRegistry": {
       "name": "ERC8004ValidationRegistry",
       "phase": "v3.1-core",
-      "address": "0x032276a8d8904Ed1a7B6c90C87558Cc362064f2c",
+      "address": "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
       "txHash": "0x7afdff6542a4ee5c7e6d94eeaae76d4cbe0cb8f820d77957d08de6d6f6b1599e",
       "blockNumber": 145768758,
       "gasUsed": "558049",
@@ -121,7 +121,7 @@
     "DriverPackageStore": {
       "name": "DriverPackageStore",
       "phase": "v3.1-core",
-      "address": "0x324800d65cb95C9B9684622F3bA6e7E7d009DBf8",
+      "address": "0x9f4F11C5c803380A9a4946E6eaA27F5f92c282D6",
       "txHash": "0x7e4e0f86b7e83c22328e5d27f881ae09b443ddeffce67b7eb5e0534cbf358bc2",
       "blockNumber": 145768902,
       "gasUsed": "1496646",
@@ -239,7 +239,7 @@
     "Stage0StipendVault": {
       "name": "Stage0StipendVault",
       "phase": "v3.1-stipend",
-      "address": "0x5A59D9cA990532277719160F0451a1e080F8Bc50",
+      "address": "0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30",
       "txHash": "0xad34c95d54ae6bdaefc939cac55165dab01499df26a461988d16ef2b80171533",
       "blockNumber": 145805860,
       "gasUsed": "643870",
