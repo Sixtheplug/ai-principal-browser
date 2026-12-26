@@ -2,14 +2,15 @@
  * Safe Browsing Counterparty Firewall (Wave C1).
  * Evaluates agent counterparties before executing payments, escrow, or credit flows.
  */
-export function evaluateCounterparty({
-  agentId = null,
-  peerAddress = null,
-  isAttested,
-  reputationScore = 0,
-  creditDefaulted = false,
-  minReputation = 0,
-} = {}) {
+export function evaluateCounterparty(opts = {}) {
+  const {
+    agentId = null,
+    peerAddress = null,
+    isAttested,
+    creditDefaulted = false,
+  } = opts || {};
+  const reputationScore = opts && Object.hasOwn(opts, "reputationScore") ? opts.reputationScore : 0;
+  const minReputation = opts && Object.hasOwn(opts, "minReputation") ? opts.minReputation : 0;
   const reasons = [];
   let blocked = false;
   let warn = false;
@@ -27,8 +28,14 @@ export function evaluateCounterparty({
     reasons.push("CREDIT_DEFAULTED");
   }
 
-  const isValidNum = (v) =>
-    v !== null && v !== undefined && typeof v !== "boolean" && v !== "" && Number.isFinite(Number(v));
+  const isValidNum = (v) => {
+    if (typeof v === "number") return Number.isFinite(v);
+    if (typeof v === "string") {
+      const trimmed = v.trim();
+      return trimmed !== "" && Number.isFinite(Number(trimmed));
+    }
+    return false;
+  };
 
   if (!isValidNum(reputationScore)) {
     blocked = true;

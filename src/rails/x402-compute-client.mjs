@@ -242,25 +242,39 @@ export async function defaultFetchDirectory({
         const pricingJson = readAbiString(tBody, 64);
         const activeFlag = BigInt(`0x${tBody.slice(128 * 2, 128 * 2 + 64) || "0"}`) !== 0n;
         if (!activeFlag || !mcpUrl) continue;
-        let pricing = {};
+        let pricing = null;
         try {
-          pricing = JSON.parse(pricingJson || "{}");
+          const parsed = JSON.parse(pricingJson || "");
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) pricing = parsed;
         } catch {
-          pricing = {};
+          pricing = null;
         }
+        // Do NOT fabricate an x402 provider from a non-x402 MCP URL when JSON pricing/x402 metadata is absent (#123)
+        if (!pricing) continue;
+        const advertisedEndpoint = String(pricing.x402Endpoint || pricing.endpoint || pricing.x402Url || "").trim();
+        const advertisedService = String(pricing.service || pricing.serviceType || "").trim().toLowerCase();
+        const rawPrice = pricing.amountUsdg6 ?? pricing.priceUsdg6;
+        const hasValidPrice =
+          rawPrice !== undefined &&
+          rawPrice !== null &&
+          String(rawPrice).trim() !== "" &&
+          /^\d+$/.test(String(rawPrice).trim()) &&
+          BigInt(String(rawPrice).trim()) > 0n;
+        if (!advertisedService || !hasValidPrice || !advertisedEndpoint) continue;
+        if (serviceType && advertisedService !== String(serviceType).toLowerCase()) continue;
+
         const scoreHex = await rpcEthCall(rpcUrl, reputationAddress, `${SELECTOR_CUMULATIVE_SCORE}${encodeUint256Word(agentId)}`, fetchFn);
         const countHex = await rpcEthCall(rpcUrl, reputationAddress, `${SELECTOR_FEEDBACK_COUNT}${encodeUint256Word(agentId)}`, fetchFn);
         const feedbackCount = countHex ? Number(BigInt(countHex)) : 0;
         const cumulativeRaw = scoreHex ? BigInt.asIntN(256, BigInt(scoreHex)) : 0n;
         const reputationScore = feedbackCount > 0 ? Number(cumulativeRaw) / feedbackCount : null;
-        const svcName = String(pricing.service || pricing.serviceType || serviceType || "mcp").toLowerCase();
-        if (serviceType && svcName && svcName !== String(serviceType).toLowerCase() && svcName !== "mcp") continue;
         onchainOut.push({
           agentId,
-          url: mcpUrl,
-          serviceType: svcName,
-          priceUsdg6: String(pricing.amountUsdg6 ?? pricing.priceUsdg6 ?? "0"),
-          isAttested: true,
+          url: advertisedEndpoint,
+          mcpUrl,
+          serviceType: advertisedService,
+          priceUsdg6: String(rawPrice).trim(),
+          isAttested: false,
           reputationScore,
           feedbackCount,
           creditDefaulted: false,
@@ -392,7 +406,23 @@ export async function callX402Service({
         maxUsdg6: maxPriceUsdg6,
       });
       if (res.response && res.response.ok) {
-        return { ...res, provider, attempts };
+        let protocolErr = null;
+        try {
+          const clone = typeof res.response.clone === "function" ? res.response.clone() : null;
+          if (clone) {
+            const payload = await clone.json();
+            if (payload && typeof payload === "object" && payload.error && typeof payload.error === "object" && "code" in payload.error) {
+              protocolErr = `JSONRPC_ERROR_${payload.error.code}:${payload.error.message || "unknown"}`;
+            }
+          }
+        } catch {
+          // Non-JSON 200 response — treat as normal body
+        }
+        if (!protocolErr) {
+          return { ...res, provider, attempts };
+        }
+        attempts.push({ url: provider.url, status: res.response.status, error: protocolErr });
+        continue;
       }
       attempts.push({ url: provider.url, status: res.response?.status ?? null });
     } catch (err) {

@@ -113,7 +113,7 @@ async function main() {
   const stipendVault = getArg("--stipend-vault", DEFAULT_STIPEND_VAULT);
   const agentUri = getArg(
     "--agent-uri",
-    `data:application/json;base64,${Buffer.from(JSON.stringify({ name: "Stage0Principal", version: "3.1.1-hybrid", chainId })).toString("base64")}`
+    `data:application/json;base64,${Buffer.from(JSON.stringify({ name: "Stage0Principal", version: "3.1.1", chainId })).toString("base64")}`
   );
   const stripWorkerEnv = !process.argv.includes("--no-strip-worker-env");
   const launch = process.argv.includes("--launch");
@@ -158,7 +158,7 @@ async function main() {
 
   const summary = {
     ok: true,
-    version: "3.1.1-hybrid",
+    version: "3.1.1",
     chainId,
     rpcUrl,
     principal: {

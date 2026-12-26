@@ -3269,6 +3269,99 @@ test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks w
   }
 });
 
+test("ORDER-0027: ServiceDirectory x402 failover & HTTP 200 JSON-RPC error rejection (#123), safe-browsing strict coercion (#124) & bootstrap version 3.1.1 (#125)", async () => {
+  const { defaultFetchDirectory, callX402Service } = await import("../src/rails/x402-compute-client.mjs");
+  const { evaluateCounterparty } = await import("../src/browser/safe-browsing.mjs");
+  const { execFileSync } = await import("node:child_process");
+
+  // #123a: Non-x402 ServiceDirectory entry (plain URI string in slot 2, no JSON pricing) must NOT be fabricated; falls over to hosted_fallback
+  const encStr = (s) => {
+    const b = Buffer.from(s, "utf8");
+    return b.length.toString(16).padStart(64, "0") + b.toString("hex").padEnd(Math.ceil(b.length / 32) * 64, "0");
+  };
+  const mcpUrl = "https://www.autonomousprincipal.com/capital/mcp";
+  const jobsUri = "https://www.autonomousprincipal.com/capital/v1/jobs";
+  const agentCard = "https://www.autonomousprincipal.com/.well-known/agent-card.json";
+  const s0 = encStr(mcpUrl);
+  const s1 = encStr(agentCard);
+  const s2 = encStr(jobsUri);
+  const off0 = 160;
+  const off1 = off0 + s0.length / 2;
+  const off2 = off1 + s1.length / 2;
+  const tupleBody =
+    off0.toString(16).padStart(64, "0") +
+    off1.toString(16).padStart(64, "0") +
+    off2.toString(16).padStart(64, "0") +
+    "11".repeat(32) +
+    "1".padStart(64, "0") +
+    s0 + s1 + s2;
+  const getSvcResult = "0x" + (32).toString(16).padStart(64, "0") + tupleBody;
+  const listAgentsResult = "0x" + (32).toString(16).padStart(64, "0") + (1).toString(16).padStart(64, "0") + (1).toString(16).padStart(64, "0");
+
+  const fallback = await defaultFetchDirectory({
+    serviceType: "market-snapshot",
+    fetchFn: async (u, init) => {
+      if (String(u).includes("rpc.mainnet")) {
+        const body = JSON.parse(init.body);
+        const data = body.params[0].data;
+        if (data.startsWith("0x1047d209")) return { ok: true, json: async () => ({ jsonrpc: "2.0", id: 1, result: listAgentsResult }) };
+        return { ok: true, json: async () => ({ jsonrpc: "2.0", id: 1, result: getSvcResult }) };
+      }
+      return { ok: true, json: async () => ({ services: [{ service: "market-snapshot", amountUsdg6: "10000" }] }) };
+    },
+  });
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].source, "hosted_fallback");
+  assert.equal(fallback[0].isAttested, false);
+
+  // #123b: HTTP 200 JSON-RPC -32601 error payload must NOT be accepted as success; fails over to next provider
+  const called = [];
+  const res = await callX402Service({
+    serviceType: "market-snapshot",
+    maxPriceUsdg6: "10000",
+    candidates: [
+      { url: "https://bad.example/mcp", serviceType: "market-snapshot", priceUsdg6: "100" },
+      { url: "https://good.example/x402", serviceType: "market-snapshot", priceUsdg6: "1000" },
+    ],
+    fetchFn: async (u) => {
+      called.push(String(u));
+      if (String(u).includes("bad.example")) {
+        return new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32601, message: "Method not found" }, id: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true, price: "123.45" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+  assert.equal(res.provider.url, "https://good.example/x402");
+  assert.equal(res.attempts.length, 1);
+  assert.match(res.attempts[0].error, /JSONRPC_ERROR_-32601/);
+
+  // #124: safe-browsing rejects whitespace, empty strings, arrays, objects, booleans, NaN, null, undefined even at minReputation 0
+  for (const bad of [" ", "\t", "", [], {}, true, false, NaN, Infinity, null, undefined]) {
+    const ev = evaluateCounterparty({ isAttested: true, reputationScore: bad, minReputation: 0 });
+    assert.equal(ev.allowed, false, `Expected blocked for reputationScore=${JSON.stringify(bad)}`);
+    assert.ok(ev.reasons.includes("INVALID_REPUTATION_SCORE"), `Missing INVALID_REPUTATION_SCORE for ${JSON.stringify(bad)}`);
+    const evMin = evaluateCounterparty({ isAttested: true, reputationScore: 10, minReputation: bad });
+    assert.equal(evMin.allowed, false, `Expected blocked for minReputation=${JSON.stringify(bad)}`);
+    assert.ok(evMin.reasons.includes("INVALID_MIN_REPUTATION"), `Missing INVALID_MIN_REPUTATION for ${JSON.stringify(bad)}`);
+  }
+  assert.equal(evaluateCounterparty({ isAttested: true, reputationScore: " 42 ", minReputation: "0" }).allowed, true);
+
+  // #125: bootstrap-principal.mjs reports version === "3.1.1"
+  const bootOut = execFileSync("node", ["scripts/bootstrap-principal.mjs", "--chain", "4663"], {
+    env: { ...process.env, PRINCIPAL_SEED_HEX: "11".repeat(32) },
+    encoding: "utf8",
+    timeout: 15000,
+  });
+  const bootJson = JSON.parse(bootOut);
+  assert.equal(bootJson.version, "3.1.1");
+});
+
 
 
 
