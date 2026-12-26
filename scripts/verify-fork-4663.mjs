@@ -8,8 +8,8 @@ import { createAccount, createAddressFromString, hexToBytes, bytesToHex } from "
 const RPC_URL = process.env.ROBINHOOD_MAINNET_RPC_URL || "https://rpc.mainnet.chain.robinhood.com";
 const USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 const OS_TREASURY = "0x18A0a42E554877602606c981F466E72919F1B072";
-const POS_CURVE = "0xedE5FCBc50f5667819ec0FfBa18925f1cF8c109f";
-const POS_TOKEN = "0x5923627786724b216080cD7946b1C7FEc7908E4f";
+const POS_CURVE = "0x2e01354C1A5f996F0a110f36E20Cde93D1b80586";
+const POS_TOKEN = "0xAFf0C140597eFeA5C6e7Ce8e5c02Eb07d280e0b4";
 const LIGHTER_RH = "0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d";
 
 // Known live USDG holders on Chain 4663 to avoid guessing storage slots

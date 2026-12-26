@@ -46,8 +46,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
 const SIGNER_WORKER_PATH = path.join(__dirname, "signer", "signer-worker.mjs");
 const SECRET_ENV_PATTERN = /(KEY|SECRET|TOKEN|SIGNER|SCHNORR|MNEMONIC|SEED|PASSWORD|CREDENTIAL|AUTH)/i;
-const DEFAULT_MERCHANT_PRINCIPAL = "0xdff1b887181f516e4994464b3397DAf7F730D989";
-const CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663 = "0xE9E1955C822B847424af29771982f55715a93C6B";
+const DEFAULT_MERCHANT_PRINCIPAL = null;
+const CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663 = "0xc14Cf8d1d7daA9f7B4F7FfF02DbBd9F003B6EC31";
 const PRINCIPAL_KERNEL_OF_SELECTOR = "0xd5a71b4c"; // principalKernelOf(uint256)
 const BURN_ADDRESS_LOWER = `0x${"0".repeat(36)}dead`;
 export const DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS = new Set([
@@ -106,13 +106,16 @@ export function createBrowserDaemon({
     ledger,
     stallTimeoutMs: watchdogStallTimeoutMs,
   });
-  const merchant = new PrincipalMerchantRail({
-    principalAddress: merchantPrincipalAddress || sovereignAccountAddress || DEFAULT_MERCHANT_PRINCIPAL,
-    osTreasuryAddress: CANONICAL_OS_TREASURY_4663,
-    assetAddress: CANONICAL_USDG_4663,
-    chainId: cfg.mainnet.chainId,
-    baseResourceOrigin: merchantBaseOrigin,
-  });
+  const configuredMerchantPrincipal = merchantPrincipalAddress || sovereignAccountAddress || DEFAULT_MERCHANT_PRINCIPAL;
+  const merchant = configuredMerchantPrincipal
+    ? new PrincipalMerchantRail({
+        principalAddress: configuredMerchantPrincipal,
+        osTreasuryAddress: CANONICAL_OS_TREASURY_4663,
+        assetAddress: CANONICAL_USDG_4663,
+        chainId: cfg.mainnet.chainId,
+        baseResourceOrigin: merchantBaseOrigin,
+      })
+    : null;
   const extensions = new ExtensionRegistry();
   const canary = new AutonomousCanaryController({ canaryDbPath, ...canaryConfig });
   const originBudget = new OriginBudgetGuard();
@@ -482,10 +485,16 @@ export function createBrowserDaemon({
   }
 
   function createMerchantChallenge(params) {
+    if (!merchant || !merchant.principalAddress || /^0x0{40}$/i.test(String(merchant.principalAddress))) {
+      throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: set merchantPrincipalAddress or sovereignAccountAddress before issuing x402 merchant challenges (#147)");
+    }
     return merchant.createPaymentRequired(params);
   }
 
   function settleMerchantPayment(params) {
+    if (!merchant || !merchant.principalAddress) {
+      throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: set merchantPrincipalAddress or sovereignAccountAddress before settling x402 merchant payments (#147)");
+    }
     return merchant.verifyAndRecordSettlement(params);
   }
 
@@ -845,8 +854,8 @@ export function createBrowserDaemon({
         signerWorkerSpawned: Boolean(signerWorker && !signerWorker.killed),
         pendingLedgerTxs: ledger.listPending().length,
         registeredExtensions: extensions.list().length,
-        merchantGrossUsdg6: merchant.totalGrossUnits.toString(),
-        merchantTreasuryFeeUsdg6: merchant.totalTreasuryFeeUnits.toString(),
+        merchantGrossUsdg6: (merchant?.totalGrossUnits ?? 0n).toString(),
+        merchantTreasuryFeeUsdg6: (merchant?.totalTreasuryFeeUnits ?? 0n).toString(),
         trybotIsolated: true,
       },
       unitEconomics: x402.getUnitEconomics(),
@@ -856,8 +865,8 @@ export function createBrowserDaemon({
         totalMatchedRewardUsdg6: (workLoopState.matchedOpportunities || [])
           .reduce((acc, o) => acc + (o?.rewardUsdg6 && /^\d+$/.test(String(o.rewardUsdg6)) ? BigInt(o.rewardUsdg6) : 0n), 0n)
           .toString(),
-        merchantGrossUsdg6: merchant.totalGrossUnits.toString(),
-        merchantTreasuryFeeUsdg6: merchant.totalTreasuryFeeUnits.toString(),
+        merchantGrossUsdg6: (merchant?.totalGrossUnits ?? 0n).toString(),
+        merchantTreasuryFeeUsdg6: (merchant?.totalTreasuryFeeUnits ?? 0n).toString(),
       },
       stateSyncHistory: [...stateSyncHistory],
       auditChain: devtools.verifyChain(),
@@ -899,7 +908,7 @@ export function createBrowserDaemon({
     principalKernelAddress = null,
     kernelAddress = null,
     agentId: targetAgentId = agentId,
-    factoryAddress = cfg.deployments?.principalAccountFactory || CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663,
+    factoryAddress = cfg.deployments?.principalAccountFactory || cfg.contracts?.PrincipalAccountFactory?.address || CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663,
     rpcFetch = guardedRpcFetch,
     submitFn = null,
     broadcast = false,

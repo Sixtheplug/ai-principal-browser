@@ -543,8 +543,8 @@ test("daemon integration: submitLighterOrder blocks in read-only, enforces 600 q
 });
 
 test("daemon integration: local /api/telemetry includes non-zero POS balance in assetBalances and navUsd", async () => {
-  const POS = "0x5923627786724b216080cd7946b1c7fec7908e4f";
-  const CURVE = "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f";
+  const POS = "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4";
+  const CURVE = "0x2e01354c1a5f996f0a110f36e20cde93d1b80586";
   const mockFetch = async (_url, opts) => {
     const req = JSON.parse(opts.body);
     let result = "0x0";
@@ -3360,6 +3360,55 @@ test("ORDER-0027: ServiceDirectory x402 failover & HTTP 200 JSON-RPC error rejec
   });
   const bootJson = JSON.parse(bootOut);
   assert.equal(bootJson.version, "3.1.1");
+});
+
+test("ORDER-0031: active v3.1.1 factory resolution (#146), fail-closed createMerchantChallenge (#147) & POS token/curve constants (#148)", async () => {
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+  const fsMod = await import("node:fs");
+
+  // #147: Daemon without merchantPrincipalAddress / sovereignAccountAddress MUST fail closed and never emit 0xdff1...D989
+  const d = createBrowserDaemon({
+    configPath: "config/robinhood-4663.json",
+    stateSyncOnBoot: false,
+    ledgerDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    auditDbPath: ":memory:",
+  });
+  try {
+    assert.throws(
+      () => d.createMerchantChallenge({ resourceUrl: "https://merchant.example/x402", amountUsdg6: "10000" }),
+      /MERCHANT_PRINCIPAL_NOT_CONFIGURED/
+    );
+
+    // #146: runAuditRootAnchorCycle defaults factory to active v3.1.1 0xc14Cf8d1d7daA9f7B4F7FfF02DbBd9F003B6EC31
+    let queriedFactory = null;
+    const res = await d.runAuditRootAnchorCycle({
+      agentId: 1,
+      records: ["order-0031-probe"],
+      navUsd18: "1000000000000000000",
+      rpcFetch: async (_u, init) => {
+        const body = JSON.parse(init.body);
+        queriedFactory = body.params[0].to;
+        const clone = "0xdbaB61109c603435b1c887DE2aaEB0744A6c13D9";
+        return { ok: true, json: async () => ({ jsonrpc: "2.0", id: 1, result: "0x" + "0".repeat(24) + clone.slice(2).toLowerCase() }) };
+      },
+      broadcast: false,
+    });
+    assert.equal(String(queriedFactory).toLowerCase(), "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31");
+    assert.equal(String(res.kernelAddress).toLowerCase(), "0xdbab61109c603435b1c887de2aaeb0744a6c13d9");
+  } finally {
+    d.shutdown();
+  }
+
+  // #148: live-chain-reader.mjs and scripts/verify-fork-4663.mjs use active v3.1.1 POS token & bonding curve
+  const readerSrc = fsMod.readFileSync("src/browser/live-chain-reader.mjs", "utf8");
+  const forkSrc = fsMod.readFileSync("scripts/verify-fork-4663.mjs", "utf8");
+  assert.ok(readerSrc.includes("0xAFf0C140597eFeA5C6e7Ce8e5c02Eb07d280e0b4"), "live-chain-reader missing v3.1.1 POS token");
+  assert.ok(readerSrc.includes("0x2e01354C1A5f996F0a110f36E20Cde93D1b80586"), "live-chain-reader missing v3.1.1 POS curve");
+  assert.ok(forkSrc.includes("0xAFf0C140597eFeA5C6e7Ce8e5c02Eb07d280e0b4"), "verify-fork-4663 missing v3.1.1 POS token");
+  assert.ok(forkSrc.includes("0x2e01354C1A5f996F0a110f36E20Cde93D1b80586"), "verify-fork-4663 missing v3.1.1 POS curve");
+  assert.equal(/0x5923627786724b216080cD7946b1C7FEc7908E4f/i.test(readerSrc + forkSrc), false);
+  assert.equal(/0xedE5FCBc50f5667819ec0FfBa18925f1cF8c109f/i.test(readerSrc + forkSrc), false);
 });
 
 
