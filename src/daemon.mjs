@@ -57,6 +57,19 @@ export const DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS = new Set([
   `0x${"0".repeat(40)}`, // zero address
   BURN_ADDRESS_LOWER, // burn address
 ]);
+export const DISALLOWED_MERCHANT_PRINCIPALS = new Set([
+  `0x${"0".repeat(40)}`, // zero address
+  BURN_ADDRESS_LOWER, // burn address
+  "0xdff1b887181f516e4994464b3397daf7f730d989", // superseded v3.1.0 PrincipalEvolutionGovernor
+]);
+
+export function normalizeValidMerchantPrincipal(raw) {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(trimmed)) return null;
+  if (DISALLOWED_MERCHANT_PRINCIPALS.has(trimmed.toLowerCase())) return null;
+  return trimmed;
+}
 
 export function buildStrippedWorkerEnv(sourceEnv = process.env) {
   const clean = {};
@@ -106,7 +119,8 @@ export function createBrowserDaemon({
     ledger,
     stallTimeoutMs: watchdogStallTimeoutMs,
   });
-  const configuredMerchantPrincipal = merchantPrincipalAddress || sovereignAccountAddress || DEFAULT_MERCHANT_PRINCIPAL;
+  const rawMerchantPrincipal = merchantPrincipalAddress || sovereignAccountAddress || DEFAULT_MERCHANT_PRINCIPAL;
+  const configuredMerchantPrincipal = normalizeValidMerchantPrincipal(rawMerchantPrincipal);
   const merchant = configuredMerchantPrincipal
     ? new PrincipalMerchantRail({
         principalAddress: configuredMerchantPrincipal,
@@ -485,15 +499,15 @@ export function createBrowserDaemon({
   }
 
   function createMerchantChallenge(params) {
-    if (!merchant || !merchant.principalAddress || /^0x0{40}$/i.test(String(merchant.principalAddress))) {
-      throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: set merchantPrincipalAddress or sovereignAccountAddress before issuing x402 merchant challenges (#147)");
+    if (!merchant || !normalizeValidMerchantPrincipal(merchant.principalAddress)) {
+      throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: set a valid non-zero merchantPrincipalAddress or sovereignAccountAddress before issuing x402 merchant challenges (#147/#164)");
     }
     return merchant.createPaymentRequired(params);
   }
 
   function settleMerchantPayment(params) {
-    if (!merchant || !merchant.principalAddress) {
-      throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: set merchantPrincipalAddress or sovereignAccountAddress before settling x402 merchant payments (#147)");
+    if (!merchant || !normalizeValidMerchantPrincipal(merchant.principalAddress)) {
+      throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: set a valid non-zero merchantPrincipalAddress or sovereignAccountAddress before settling x402 merchant payments (#147/#164)");
     }
     return merchant.verifyAndRecordSettlement(params);
   }

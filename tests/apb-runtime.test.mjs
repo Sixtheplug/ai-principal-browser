@@ -3411,6 +3411,121 @@ test("ORDER-0031: active v3.1.1 factory resolution (#146), fail-closed createMer
   assert.equal(/0xedE5FCBc50f5667819ec0FfBa18925f1cF8c109f/i.test(readerSrc + forkSrc), false);
 });
 
+test("ORDER-0033 (#164): daemon merchant rejects zero, whitespace, malformed & superseded v3.1.0 Governor addresses consistently", async () => {
+  const { createBrowserDaemon, normalizeValidMerchantPrincipal } = await import("../src/daemon.mjs");
+  const zeroAddr = "0x0000000000000000000000000000000000000000";
+  const oldGov = "0xdff1b887181f516e4994464b3397DAf7F730D989";
+  const validPrincipal = "0x5fFD27d236441190a93D7E8435bb21000b56b7be";
+
+  const badCases = [
+    { label: "zero merchantPrincipalAddress", opts: { merchantPrincipalAddress: zeroAddr } },
+    { label: "malformed merchantPrincipalAddress", opts: { merchantPrincipalAddress: "0x1234bad" } },
+    { label: "whitespace merchantPrincipalAddress", opts: { merchantPrincipalAddress: "   " } },
+    { label: "superseded v3.1.0 Governor", opts: { merchantPrincipalAddress: oldGov } },
+  ];
+
+  for (const c of badCases) {
+    assert.equal(normalizeValidMerchantPrincipal(c.opts.merchantPrincipalAddress), null, c.label);
+    const d = createBrowserDaemon({
+      configPath: "config/robinhood-4663.json",
+      stateSyncOnBoot: false,
+      ledgerDbPath: ":memory:",
+      canaryDbPath: ":memory:",
+      auditDbPath: ":memory:",
+      ...c.opts,
+    });
+    try {
+      assert.equal(d.merchant, null, `${c.label}: daemon.merchant must be null`);
+      assert.throws(
+        () => d.createMerchantChallenge({ resourceUrl: "https://merchant.example/x402", priceUsdg6: 1000n }),
+        /MERCHANT_PRINCIPAL_NOT_CONFIGURED/,
+        `${c.label}: createMerchantChallenge must throw`
+      );
+      assert.throws(
+        () => d.settleMerchantPayment({
+          challenge: { x402Version: 2, amount: "1000" },
+          paymentProof: { txHash: "0x" + "1".repeat(64) },
+        }),
+        /MERCHANT_PRINCIPAL_NOT_CONFIGURED/,
+        `${c.label}: settleMerchantPayment must throw`
+      );
+    } finally {
+      d.shutdown();
+    }
+  }
+
+  // Also test SOVEREIGN_ACCOUNT_ADDRESS env fallback with zero address
+  const prevEnv = process.env.SOVEREIGN_ACCOUNT_ADDRESS;
+  process.env.SOVEREIGN_ACCOUNT_ADDRESS = zeroAddr;
+  try {
+    const dEnv = createBrowserDaemon({
+      configPath: "config/robinhood-4663.json",
+      stateSyncOnBoot: false,
+      ledgerDbPath: ":memory:",
+      canaryDbPath: ":memory:",
+      auditDbPath: ":memory:",
+    });
+    try {
+      assert.equal(dEnv.merchant, null);
+      assert.throws(
+        () => dEnv.createMerchantChallenge({ resourceUrl: "https://merchant.example/x402", priceUsdg6: 1000n }),
+        /MERCHANT_PRINCIPAL_NOT_CONFIGURED/
+      );
+      assert.throws(
+        () => dEnv.settleMerchantPayment({
+          challenge: { x402Version: 2, amount: "1000" },
+          paymentProof: { txHash: "0x" + "2".repeat(64) },
+        }),
+        /MERCHANT_PRINCIPAL_NOT_CONFIGURED/
+      );
+    } finally {
+      dEnv.shutdown();
+    }
+  } finally {
+    if (prevEnv === undefined) delete process.env.SOVEREIGN_ACCOUNT_ADDRESS;
+    else process.env.SOVEREIGN_ACCOUNT_ADDRESS = prevEnv;
+  }
+
+  // Valid non-zero sovereign principal succeeds on both createMerchantChallenge and settleMerchantPayment
+  const dValid = createBrowserDaemon({
+    configPath: "config/robinhood-4663.json",
+    stateSyncOnBoot: false,
+    ledgerDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    auditDbPath: ":memory:",
+    merchantPrincipalAddress: validPrincipal,
+  });
+  try {
+    assert.ok(dValid.merchant !== null);
+    assert.equal(dValid.merchant.principalAddress, validPrincipal);
+    const ch = dValid.createMerchantChallenge({
+      resourceUrl: "https://merchant.example/api/order-0033",
+      priceUsdg6: 1_000_000n,
+    });
+    assert.equal(ch.statusCode, 402);
+    assert.equal(ch.challenge.splits.principal.to, validPrincipal);
+    const txHash = "0x" + "a".repeat(64);
+    const settled = dValid.settleMerchantPayment({
+      resourceUrl: "https://merchant.example/api/order-0033",
+      paymentProof: {
+        resourceUrl: "https://merchant.example/api/order-0033",
+        network: "eip155:4663",
+        asset: ch.challenge.asset,
+        amount: ch.challenge.amount,
+        principalRecipient: validPrincipal,
+        principalNetPaid: ch.challenge.splits.principal.amount,
+        treasuryRecipient: ch.challenge.splits.osTreasury.to,
+        treasuryFeePaid: ch.challenge.splits.osTreasury.amount,
+        txHash,
+      },
+    });
+    assert.equal(settled.receipt.settled, true);
+    assert.equal(settled.receipt.gross, ch.challenge.amount);
+  } finally {
+    dValid.shutdown();
+  }
+});
+
 
 
 
