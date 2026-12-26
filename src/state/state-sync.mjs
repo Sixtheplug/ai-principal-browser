@@ -5,7 +5,7 @@ const STATE_ANCHOR_ABI = [
   "function anchorState(uint256 agentId, bytes32 stateRoot, bytes32 codeHash, string memoryCid, string traceCid) returns (uint64 epoch)",
 ];
 const stateAnchorIface = new Interface(STATE_ANCHOR_ABI);
-export const LIVE_STATE_ANCHOR_4663 = "0x95a4023055D605FF095C5Ae763b08E89c8592A5f";
+export const LIVE_STATE_ANCHOR_4663 = "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C";
 
 function canonicalize(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);

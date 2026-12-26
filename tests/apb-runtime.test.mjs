@@ -2076,7 +2076,7 @@ test("Issues #7-#14 & #16 regression: hardened signer-worker, omnibox, safe-brow
   assert.equal(typeof d.resolveOmniboxUri, "function");
   assert.equal(typeof d.evaluateCounterparty, "function");
   assert.ok(d.originBudget);
-  assert.equal(d.stateSync.stateAnchorAddress, "0x95a4023055D605FF095C5Ae763b08E89c8592A5f");
+  assert.equal(d.stateSync.stateAnchorAddress, "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C");
   d.shutdown();
 
   // #12: omnibox blocks trailing-dot localhost, ::ffff: IPv4-mapped IPv6, and 64:ff9b:: NAT64
@@ -2172,7 +2172,7 @@ test("Issues #7-#14 & #16 regression: hardened signer-worker, omnibox, safe-brow
   try {
     const truncated = await sendWorker({
       type: "sign_and_send",
-      to: "0x95a4023055D605FF095C5Ae763b08E89c8592A5f",
+      to: "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C",
       data: "0x1234",
       value: "0",
       chainId: 4663,
@@ -2847,7 +2847,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
     "0xf5cf34dee6555606d33133859dd21508fcee016b",
     "0x9f4F11C5c803380A9a4946E6eaA27F5f92c282D6",
-    "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce",
+    "0xf470f70384CD509b987EECe71131B04117c4C1e4",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
     "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39",
@@ -2858,8 +2858,8 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x250baacc9ea93fe166a00970e87bf05373214378",
     "0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30",
     "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2",
-    "0x95a4023055d605ff095c5ae763b08e89c8592a5f",
-    "0x3dca380c19dec315a785e0701c95e99a61acc400",
+    "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C",
+    "0x6C4FCd4C8f0cD0646567154A10296670fff65E22",
     "0x941bdd1aa614da9485e6236f6233232f73058614",
     "0xbc6b81767e561a82a444e31c508a385b996ee679",
     "0xd00442cb25760f23f832c495412a0e58c204f94c",

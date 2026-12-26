@@ -131,7 +131,7 @@
     "PrincipalCreditBus": {
       "name": "PrincipalCreditBus",
       "phase": "v3.1-core",
-      "address": "0x647cd5eEaa3201f801b61e6368Ce776Fcc73BBCE",
+      "address": "0xf470f70384CD509b987EECe71131B04117c4C1e4",
       "txHash": "0xf7ca13b23c3d1e8691d5290c56338e61f8ae4bc65471def4b69129b201c279b7",
       "blockNumber": 145768946,
       "gasUsed": "2529521",
@@ -266,7 +266,7 @@
     "StateAnchor": {
       "name": "StateAnchor",
       "phase": "wave-d-civilization",
-      "address": "0x95a4023055D605FF095C5Ae763b08E89c8592A5f",
+      "address": "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C",
       "txHash": "0x65d774422ff0efe45b800d9249ad44781694e35f4c7f94c643841cf7ff940bf7",
       "blockNumber": 146139195,
       "gasUsed": "870072",
@@ -276,7 +276,7 @@
     "ServiceDirectory": {
       "name": "ServiceDirectory",
       "phase": "wave-d-civilization",
-      "address": "0x3DcA380c19DEC315a785e0701C95e99A61acc400",
+      "address": "0x6C4FCd4C8f0cD0646567154A10296670fff65E22",
       "txHash": "0x15620338d2847b23f704eedd39ccfb116c0d569d30b16d2250ea443d142c0b35",
       "blockNumber": 146139231,
       "gasUsed": "833579",

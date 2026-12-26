@@ -22,7 +22,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x18a0a42e554877602606c981f466e72919f1b072", // OSTreasuryRouter
     "0x609e2ddae15415b2204fa790f8120a36b012ba39", // ERC8004ValidationRegistry
     "0x9f4f11c5c803380a9a4946e6eaa27f5f92c282d6", // DriverPackageStore
-    "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce", // PrincipalCreditBus
+    "0xf470f70384cd509b987eece71131b04117c4c1e4", // PrincipalCreditBus
     "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only)
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1", // LighterHedgeDriver
@@ -30,8 +30,8 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x250baacc9ea93fe166a00970e87bf05373214378", // MorphoYieldDriver
     "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30", // Stage0StipendVault
     "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier (view-only)
-    "0x95a4023055d605ff095c5ae763b08e89c8592a5f", // StateAnchor (Wave D)
-    "0x3dca380c19dec315a785e0701c95e99a61acc400", // ServiceDirectory (Wave D)
+    "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c", // StateAnchor (Wave D)
+    "0x6c4fcd4c8f0cd0646567154a10296670fff65e22", // ServiceDirectory (Wave D)
     // Pure v3.1.1 active contracts (ORDER-0021)
     "0x941bdd1aa614da9485e6236f6233232f73058614", // ExternalLiquidityBridgeDriver (v3.1.1)
     "0xbc6b81767e561a82a444e31c508a385b996ee679", // SubAgentEscrowDriverV2 (v3.1.1)
@@ -111,7 +111,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // DriverPackageStore
   "0x9f4f11c5c803380a9a4946e6eaa27f5f92c282d6": new Set(["0x6ede85a1", "0x900e92c4"]), // submitPackage, claimRoyalty
   // PrincipalCreditBus
-  "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
+  "0xf470f70384cd509b987eece71131b04117c4c1e4": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
   // PrincipalBrowserPolicyModule (view-only policy guard)
   "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9": new Set(),
   // UniswapStockSwapDriver
@@ -127,8 +127,8 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // IntelTDXDCAPVerifier (view-only verifier)
   "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2": new Set(),
   // Wave D StateAnchor & ServiceDirectory
-  "0x95a4023055d605ff095c5ae763b08e89c8592a5f": new Set(["0xabf7d8f5"]), // anchorState
-  "0x3dca380c19dec315a785e0701c95e99a61acc400": new Set(["0x97c979e0", "0xaa8e7402"]), // registerService, setServiceActive
+  "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c": new Set(["0xabf7d8f5"]), // anchorState
+  "0x6c4fcd4c8f0cd0646567154a10296670fff65e22": new Set(["0x97c979e0", "0xaa8e7402"]), // registerService, setServiceActive
   // Pure v3.1.1 active contracts (ORDER-0021)
   "0x941bdd1aa614da9485e6236f6233232f73058614": new Set(["0xca8d8681"]), // ExternalLiquidityBridgeDriver: bridgeOut
   "0xbc6b81767e561a82a444e31c508a385b996ee679": new Set(["0xfabcecac", "0x46ffbd65", "0x21336410", "0x5a7e0dd8"]), // SubAgentEscrowDriverV2

@@ -167,7 +167,7 @@ export async function callX402Compute({
   return { response: retryRes, paymentReceipt: receipt, challenge };
 }
 
-export const SERVICE_DIRECTORY_4663 = "0x3DcA380c19DEC315a785e0701C95e99A61acc400";
+export const SERVICE_DIRECTORY_4663 = "0x6C4FCd4C8f0cD0646567154A10296670fff65E22";
 export const REPUTATION_REGISTRY_4663 = "0xD00442CB25760F23f832C495412a0e58C204f94c";
 export const DEFAULT_RPC_4663 = "https://rpc.mainnet.chain.robinhood.com";
 export const DEFAULT_X402_DIRECTORY_URL = "https://www.autonomousprincipal.com/api/x402";

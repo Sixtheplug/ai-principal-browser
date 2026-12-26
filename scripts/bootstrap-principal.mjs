@@ -20,7 +20,7 @@ import { buildStrippedWorkerEnv } from "../src/daemon.mjs";
 const DEFAULT_RPC = "https://rpc.mainnet.chain.robinhood.com";
 const DEFAULT_STIPEND_VAULT = "0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30";
 const DEFAULT_IDENTITY_REGISTRY = "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5";
-const DEFAULT_SERVICE_DIRECTORY = "0x3DcA380c19DEC315a785e0701C95e99A61acc400";
+const DEFAULT_SERVICE_DIRECTORY = "0x6C4FCd4C8f0cD0646567154A10296670fff65E22";
 const DEFAULT_USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 
 const IDENTITY_IFACE = new Interface(["function register(string agentUri)"]);
