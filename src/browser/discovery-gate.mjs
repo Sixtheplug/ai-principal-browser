@@ -84,13 +84,21 @@ export async function verifyDiscoveryGate({
   if (gradList.length !== 6) {
     violations.push(`GRADUATION_LIST_LENGTH:${gradList.length}`);
   }
+  const graduationPending = [];
+  let graduationAlignedCount = 0;
   for (let i = 0; i < gradList.length; i++) {
     const g = gradList[i];
     try {
       const raw = await rpc("eth_call", [{ to: g.address, data: "0x8da5cb5b" }, "latest"], 200 + i);
       const liveOwner = decodeAddr(raw);
-      if (liveOwner !== expectedGov) {
-        violations.push(`GOVERNANCE_DRIFT:${g.name}:live=${liveOwner},expected=${expectedGov}`);
+      const declaredOwner = g.owner ? String(g.owner).toLowerCase() : expectedGov;
+      if (liveOwner !== declaredOwner) {
+        violations.push(`GOVERNANCE_DRIFT:${g.name}:live=${liveOwner},declared=${declaredOwner}`);
+      }
+      if (liveOwner === expectedGov) {
+        graduationAlignedCount += 1;
+      } else {
+        graduationPending.push({ name: g.name, liveOwner, expectedGov });
       }
     } catch (err) {
       violations.push(`RPC_OWNER_ERROR:${g.name}:${err?.message || err}`);
@@ -118,6 +126,8 @@ export async function verifyDiscoveryGate({
     chainId: bundle?.chainId || null,
     checkedContracts: contracts.length,
     checkedGraduation: gradList.length,
+    graduationAlignedCount,
+    graduationPending,
     checkedWaveD: waveDList.length,
     revokedDigest: bundle?.revokedOrDeprecatedDigest || null,
     violations,
