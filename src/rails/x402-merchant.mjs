@@ -6,6 +6,60 @@ export const BPS_DENOM = 10_000n;
 export const CANONICAL_USDG_4663 = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 export const CANONICAL_OS_TREASURY_4663 = "0x18A0a42E554877602606c981F466E72919F1B072";
 
+const ZERO_ADDRESS_LOWER = `0x${"0".repeat(40)}`;
+const BURN_ADDRESS_LOWER = `0x${"0".repeat(36)}dead`;
+export const DISALLOWED_MERCHANT_PRINCIPALS = new Set([
+  ZERO_ADDRESS_LOWER, // zero address
+  BURN_ADDRESS_LOWER, // burn address
+  "0xdff1b887181f516e4994464b3397daf7f730d989", // superseded v3.1.0 PrincipalEvolutionGovernor
+]);
+export const DISALLOWED_OS_TREASURIES = new Set([
+  ZERO_ADDRESS_LOWER, // zero address
+  BURN_ADDRESS_LOWER, // burn address
+  "0x7adc3340b0e60718ff5efcf94887623f63c33357", // revoked v3.0.0 OSTreasuryRouter
+]);
+
+export function validateMerchantPrincipalAddress(raw) {
+  if (raw === undefined || raw === null) {
+    throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: principalAddress is required");
+  }
+  if (typeof raw !== "string") {
+    throw new Error("MERCHANT_PRINCIPAL_INVALID: principalAddress must be a hex address string");
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: principalAddress is empty");
+  }
+  if (!/^0x[0-9a-fA-F]{40}$/.test(trimmed)) {
+    throw new Error(`MERCHANT_PRINCIPAL_INVALID: malformed principalAddress "${trimmed}"`);
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower === ZERO_ADDRESS_LOWER) {
+    throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: zero address is forbidden");
+  }
+  if (DISALLOWED_MERCHANT_PRINCIPALS.has(lower)) {
+    throw new Error(`MERCHANT_PRINCIPAL_INVALID: disallowed principalAddress "${trimmed}"`);
+  }
+  return trimmed;
+}
+
+export function validateOsTreasuryAddress(raw) {
+  if (raw === undefined) {
+    return CANONICAL_OS_TREASURY_4663;
+  }
+  if (typeof raw !== "string") {
+    throw new Error("MERCHANT_TREASURY_INVALID: osTreasuryAddress must be a hex address string");
+  }
+  const trimmed = raw.trim();
+  if (!trimmed || !/^0x[0-9a-fA-F]{40}$/.test(trimmed)) {
+    throw new Error(`MERCHANT_TREASURY_INVALID: malformed osTreasuryAddress "${trimmed}"`);
+  }
+  if (DISALLOWED_OS_TREASURIES.has(trimmed.toLowerCase())) {
+    throw new Error(`MERCHANT_TREASURY_INVALID: disallowed osTreasuryAddress "${trimmed}"`);
+  }
+  return trimmed;
+}
+
 /**
  * Ceiling-rounded 3% fee calculation: closes 0-fee dust evasion on small x402 payments.
  */
@@ -30,11 +84,8 @@ export class PrincipalMerchantRail {
     replayDbPath = process.env.X402_REPLAY_DB_PATH || ":memory:",
     replayStore = null,
   } = {}) {
-    if (!principalAddress || !/^0x[0-9a-fA-F]{40}$/.test(principalAddress)) {
-      throw new Error("INVALID_PRINCIPAL_ADDRESS");
-    }
-    this.principalAddress = principalAddress;
-    this.osTreasuryAddress = osTreasuryAddress;
+    this.principalAddress = validateMerchantPrincipalAddress(principalAddress);
+    this.osTreasuryAddress = validateOsTreasuryAddress(osTreasuryAddress);
     this.assetAddress = assetAddress;
     this.chainId = Number(chainId);
     this.baseResourceOrigin = baseResourceOrigin;

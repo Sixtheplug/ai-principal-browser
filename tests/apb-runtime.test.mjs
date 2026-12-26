@@ -3526,6 +3526,72 @@ test("ORDER-0033 (#164): daemon merchant rejects zero, whitespace, malformed & s
   }
 });
 
+test("ORDER-0034 (#169): PrincipalMerchantRail & compute gateway reject zero, burn, malformed, superseded Governor & revoked OSTreasuryRouter", async () => {
+  const { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663 } = await import("../src/rails/x402-merchant.mjs");
+  const { createComputeGatewayServer } = await import("../src/rails/x402-compute-gateway.mjs");
+  const zeroAddr = `0x${"0".repeat(40)}`;
+  const burnAddr = `0x${"0".repeat(36)}dEaD`;
+  const oldGov = "0xdff1b887181f516e4994464b3397DAf7F730D989";
+  const oldTreasury = "0x7ADc3340B0e60718ff5EfcF94887623f63c33357";
+  const validPrincipal = "0x5fFD27d236441190a93D7E8435bb21000b56b7be";
+
+  for (const badPrincipal of [zeroAddr, burnAddr, oldGov, "", "   ", "0xbad"]) {
+    assert.throws(
+      () => new PrincipalMerchantRail({ principalAddress: badPrincipal }),
+      /MERCHANT_PRINCIPAL_(?:NOT_CONFIGURED|INVALID)/,
+      `PrincipalMerchantRail must reject principalAddress=${JSON.stringify(badPrincipal)}`
+    );
+    assert.throws(
+      () => createComputeGatewayServer({ merchantPayTo: badPrincipal }),
+      /MERCHANT_PRINCIPAL_(?:NOT_CONFIGURED|INVALID)/,
+      `createComputeGatewayServer must reject merchantPayTo=${JSON.stringify(badPrincipal)}`
+    );
+  }
+
+  for (const badTreasury of [zeroAddr, burnAddr, oldTreasury, "", "   ", "0xbad"]) {
+    assert.throws(
+      () => new PrincipalMerchantRail({ principalAddress: validPrincipal, osTreasuryAddress: badTreasury }),
+      /MERCHANT_TREASURY_INVALID/,
+      `PrincipalMerchantRail must reject osTreasuryAddress=${JSON.stringify(badTreasury)}`
+    );
+    assert.throws(
+      () => createComputeGatewayServer({ merchantPayTo: validPrincipal, osTreasuryAddress: badTreasury }),
+      /MERCHANT_TREASURY_INVALID/,
+      `createComputeGatewayServer must reject osTreasuryAddress=${JSON.stringify(badTreasury)}`
+    );
+  }
+
+  // Valid construction defaults to active OSTreasuryRouter and produces valid challenge + settlement
+  const rail = new PrincipalMerchantRail({
+    principalAddress: validPrincipal,
+    osTreasuryAddress: CANONICAL_OS_TREASURY_4663,
+  });
+  assert.equal(rail.principalAddress, validPrincipal);
+  assert.equal(rail.osTreasuryAddress, CANONICAL_OS_TREASURY_4663);
+  const ch = rail.createPaymentRequired({
+    resourceUrl: "https://merchant.example/api/order-0034",
+    priceUsdg6: 1_000_000n,
+  });
+  assert.equal(ch.statusCode, 402);
+  assert.equal(ch.challenge.splits.principal.to, validPrincipal);
+  assert.equal(ch.challenge.splits.osTreasury.to, CANONICAL_OS_TREASURY_4663);
+  const settled = rail.verifyAndRecordSettlement({
+    resourceUrl: "https://merchant.example/api/order-0034",
+    paymentProof: {
+      resourceUrl: "https://merchant.example/api/order-0034",
+      network: "eip155:4663",
+      asset: ch.challenge.asset,
+      amount: ch.challenge.amount,
+      principalRecipient: validPrincipal,
+      principalNetPaid: ch.challenge.splits.principal.amount,
+      treasuryRecipient: CANONICAL_OS_TREASURY_4663,
+      treasuryFeePaid: ch.challenge.splits.osTreasury.amount,
+      txHash: "0x" + "b".repeat(64),
+    },
+  });
+  assert.equal(settled.receipt.settled, true);
+});
+
 
 
 
