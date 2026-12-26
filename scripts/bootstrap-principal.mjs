@@ -3,7 +3,7 @@
  * Self-contained Stage 0 -> Active Principal Bootstrap CLI (#38, #63, #68).
  *
  * Usage:
- *   npm run bootstrap:principal -- --chain 4663 --stipend-vault 0x5A59D9cA990532277719160F0451a1e080F8Bc50
+ *   npm run bootstrap:principal -- --chain 4663 --stipend-vault 0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30
  *   npm run bootstrap:principal -- --agent-uri "data:application/json;base64,..." --launch
  *
  * Security:
@@ -18,7 +18,7 @@ import { Interface, Wallet, keccak256, toUtf8Bytes } from "ethers";
 import { buildStrippedWorkerEnv } from "../src/daemon.mjs";
 
 const DEFAULT_RPC = "https://rpc.mainnet.chain.robinhood.com";
-const DEFAULT_STIPEND_VAULT = "0x5A59D9cA990532277719160F0451a1e080F8Bc50";
+const DEFAULT_STIPEND_VAULT = "0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30";
 const DEFAULT_IDENTITY_REGISTRY = "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5";
 const DEFAULT_SERVICE_DIRECTORY = "0x3DcA380c19DEC315a785e0701C95e99A61acc400";
 const DEFAULT_USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
