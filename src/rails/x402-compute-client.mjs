@@ -168,33 +168,142 @@ export async function callX402Compute({
 }
 
 export const SERVICE_DIRECTORY_4663 = "0x3DcA380c19DEC315a785e0701C95e99A61acc400";
+export const REPUTATION_REGISTRY_4663 = "0xD00442CB25760F23f832C495412a0e58C204f94c";
+export const DEFAULT_RPC_4663 = "https://rpc.mainnet.chain.robinhood.com";
 export const DEFAULT_X402_DIRECTORY_URL = "https://www.autonomousprincipal.com/api/x402";
 
-export async function defaultFetchDirectory({ serviceType, fetchFn = fetch, directoryUrl = DEFAULT_X402_DIRECTORY_URL } = {}) {
-  const res = await fetchFn(directoryUrl, { method: "GET" });
-  if (!res?.ok) return [];
+const SELECTOR_LIST_AGENTS = "0x1047d209"; // listAgents(uint256,uint256)
+const SELECTOR_GET_SERVICE = "0xef0e239b"; // getService(uint256)
+const SELECTOR_CUMULATIVE_SCORE = "0x6dd16391"; // cumulativeScore(uint256)
+const SELECTOR_FEEDBACK_COUNT = "0x1e7924f8"; // feedbackCount(uint256)
+
+function encodeUint256Word(n) {
+  return BigInt(n).toString(16).padStart(64, "0");
+}
+
+function readAbiString(hexBody, wordOffsetBytes) {
+  const relHex = hexBody.slice(wordOffsetBytes * 2, wordOffsetBytes * 2 + 64);
+  if (!relHex || relHex.length < 64) return "";
+  const strOffsetBytes = Number(BigInt(`0x${relHex}`));
+  const lenHex = hexBody.slice(strOffsetBytes * 2, strOffsetBytes * 2 + 64);
+  if (!lenHex || lenHex.length < 64) return "";
+  const byteLen = Number(BigInt(`0x${lenHex}`));
+  if (byteLen <= 0 || byteLen > 4096) return "";
+  const dataHex = hexBody.slice((strOffsetBytes + 32) * 2, (strOffsetBytes + 32 + byteLen) * 2);
+  return Buffer.from(dataHex, "hex").toString("utf8");
+}
+
+async function rpcEthCall(rpcUrl, to, data, fetchFn) {
+  const res = await fetchFn(rpcUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
+  });
+  if (!res?.ok) return null;
   const body = await res.json();
-  const rawServices = body?.services;
-  const out = [];
-  if (rawServices && typeof rawServices === "object") {
-    const entries = Array.isArray(rawServices) ? rawServices : Object.values(rawServices);
-    for (const s of entries) {
-      if (!s) continue;
-      const svcName = String(s.service || s.serviceType || "").toLowerCase();
-      if (serviceType && svcName && svcName !== String(serviceType).toLowerCase()) continue;
-      const endpoint = s.endpoint || s.url || `https://www.autonomousprincipal.com/api/x402/${s.service || serviceType}`;
-      out.push({
-        url: endpoint,
-        serviceType: svcName || serviceType,
-        priceUsdg6: String(s.amountUsdg6 ?? s.priceUsdg6 ?? "0"),
-        isAttested: true,
-        reputationScore: 100,
-        creditDefaulted: false,
-        directory: SERVICE_DIRECTORY_4663,
-      });
+  if (body?.error || !body?.result || body.result === "0x") return null;
+  return body.result;
+}
+
+export async function defaultFetchDirectory({
+  serviceType,
+  fetchFn = fetch,
+  rpcUrl = DEFAULT_RPC_4663,
+  directoryAddress = SERVICE_DIRECTORY_4663,
+  reputationAddress = REPUTATION_REGISTRY_4663,
+  directoryUrl = DEFAULT_X402_DIRECTORY_URL,
+  allowHostedFallback = true,
+  limit = 20,
+} = {}) {
+  const onchainOut = [];
+  try {
+    const listHex = await rpcEthCall(
+      rpcUrl,
+      directoryAddress,
+      `${SELECTOR_LIST_AGENTS}${encodeUint256Word(0)}${encodeUint256Word(limit)}`,
+      fetchFn
+    );
+    if (listHex && listHex.length >= 130) {
+      const body = listHex.slice(2);
+      const offsetBytes = Number(BigInt(`0x${body.slice(0, 64)}`));
+      const len = Number(BigInt(`0x${body.slice(offsetBytes * 2, offsetBytes * 2 + 64)}`));
+      for (let i = 0; i < Math.min(len, limit); i++) {
+        const elemStart = (offsetBytes + 32 + i * 32) * 2;
+        const agentIdHex = body.slice(elemStart, elemStart + 64);
+        if (!agentIdHex || agentIdHex.length < 64) continue;
+        const agentId = Number(BigInt(`0x${agentIdHex}`));
+        if (!Number.isInteger(agentId) || agentId < 1) continue;
+        const svcHex = await rpcEthCall(rpcUrl, directoryAddress, `${SELECTOR_GET_SERVICE}${encodeUint256Word(agentId)}`, fetchFn);
+        if (!svcHex || svcHex.length < 2 + 64 * 5) continue;
+        const sBody = svcHex.slice(2);
+        const tupleOffset = Number(BigInt(`0x${sBody.slice(0, 64)}`));
+        const tBody = sBody.slice(tupleOffset * 2);
+        const mcpUrl = readAbiString(tBody, 0);
+        const pricingJson = readAbiString(tBody, 64);
+        const activeFlag = BigInt(`0x${tBody.slice(128 * 2, 128 * 2 + 64) || "0"}`) !== 0n;
+        if (!activeFlag || !mcpUrl) continue;
+        let pricing = {};
+        try {
+          pricing = JSON.parse(pricingJson || "{}");
+        } catch {
+          pricing = {};
+        }
+        const scoreHex = await rpcEthCall(rpcUrl, reputationAddress, `${SELECTOR_CUMULATIVE_SCORE}${encodeUint256Word(agentId)}`, fetchFn);
+        const countHex = await rpcEthCall(rpcUrl, reputationAddress, `${SELECTOR_FEEDBACK_COUNT}${encodeUint256Word(agentId)}`, fetchFn);
+        const feedbackCount = countHex ? Number(BigInt(countHex)) : 0;
+        const cumulativeRaw = scoreHex ? BigInt.asIntN(256, BigInt(scoreHex)) : 0n;
+        const reputationScore = feedbackCount > 0 ? Number(cumulativeRaw) / feedbackCount : null;
+        const svcName = String(pricing.service || pricing.serviceType || serviceType || "mcp").toLowerCase();
+        if (serviceType && svcName && svcName !== String(serviceType).toLowerCase() && svcName !== "mcp") continue;
+        onchainOut.push({
+          agentId,
+          url: mcpUrl,
+          serviceType: svcName,
+          priceUsdg6: String(pricing.amountUsdg6 ?? pricing.priceUsdg6 ?? "0"),
+          isAttested: true,
+          reputationScore,
+          feedbackCount,
+          creditDefaulted: false,
+          source: "onchain_service_directory",
+          directory: directoryAddress,
+          reputationRegistry: reputationAddress,
+        });
+      }
     }
+  } catch {
+    // RPC unreachable — fall through to optional hosted fallback below
   }
-  return out;
+  if (onchainOut.length > 0 || !allowHostedFallback) return onchainOut;
+
+  try {
+    const res = await fetchFn(directoryUrl, { method: "GET" });
+    if (!res?.ok) return [];
+    const body = await res.json();
+    const rawServices = body?.services;
+    const fallbackOut = [];
+    if (rawServices && typeof rawServices === "object") {
+      const entries = Array.isArray(rawServices) ? rawServices : Object.values(rawServices);
+      for (const s of entries) {
+        if (!s) continue;
+        const svcName = String(s.service || s.serviceType || "").toLowerCase();
+        if (serviceType && svcName && svcName !== String(serviceType).toLowerCase()) continue;
+        const endpoint = s.endpoint || s.url || `https://www.autonomousprincipal.com/api/x402/${s.service || serviceType}`;
+        fallbackOut.push({
+          url: endpoint,
+          serviceType: svcName || serviceType,
+          priceUsdg6: String(s.amountUsdg6 ?? s.priceUsdg6 ?? "0"),
+          isAttested: false,
+          reputationScore: null,
+          creditDefaulted: false,
+          source: "hosted_fallback",
+          directory: null,
+        });
+      }
+    }
+    return fallbackOut;
+  } catch {
+    return [];
+  }
 }
 
 /**

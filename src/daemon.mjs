@@ -595,8 +595,8 @@ export function createBrowserDaemon({
     counterparty = null,
     skipCounterpartyCheck = false,
   } = {}) {
-    if (!skipSsrfCheck && typeof url === "string" && url.startsWith("https://")) {
-      await resolveOmniboxUri(url, { skipDnsCheck: customFetch !== fetch });
+    if (!skipSsrfCheck) {
+      await resolveOmniboxUri(String(url ?? ""), { skipDnsCheck: customFetch !== fetch });
     }
     if (!skipCounterpartyCheck && counterparty && typeof counterparty === "object") {
       const verdict = evaluateCounterparty(counterparty);
@@ -770,7 +770,7 @@ export function createBrowserDaemon({
     let resolvedAgentId = agentId;
     if ((!resolvedAgentId || Number(resolvedAgentId) < 1) && sovereignAccountAddress && /^0x[0-9a-fA-F]{40}$/.test(sovereignAccountAddress)) {
       try {
-        const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0x29C2D5d592288ac73284e191A1396606AD1dD9A8";
+        const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5";
         const addrArg = sovereignAccountAddress.toLowerCase().replace(/^0x/, "").padStart(64, "0");
         const idRes = await guardedRpcFetch(targetRpc, {
           method: "POST",
@@ -1028,11 +1028,14 @@ export function createBrowserDaemon({
     agentIdOverride = agentId,
     stateObj = null,
     encryptionKeyHex = null,
-    harnessVersion = "3.1.1-hybrid",
+    harnessVersion = "3.1.1",
     contract = LIVE_STATE_ANCHOR_4663,
   } = {}) {
     if (isShutdown) return null;
-    const effectiveAgentId = Number(agentIdOverride || 0);
+    const effectiveAgentId = Number(agentIdOverride);
+    if (!Number.isInteger(effectiveAgentId) || effectiveAgentId < 1) {
+      throw new Error(`STATE_SYNC_INVALID_AGENT_ID: runStateSyncCycle requires a positive integer agentId >= 1 (got ${agentIdOverride})`);
+    }
     const effectiveStateObj = stateObj || {
       auditChain: devtools.verifyChain(),
       atUtc: new Date().toISOString(),
@@ -1203,7 +1206,8 @@ export function createBrowserDaemon({
   }
 
   if (autoStartStateSync) {
-    startStateSyncLoop({ intervalSec: stateSyncIntervalSec, runImmediately: true });
+    const hasValidAgentId = Boolean(agentId && Number.isInteger(Number(agentId)) && Number(agentId) >= 1);
+    startStateSyncLoop({ intervalSec: stateSyncIntervalSec, runImmediately: hasValidAgentId });
   }
 
   return {

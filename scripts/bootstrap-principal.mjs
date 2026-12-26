@@ -19,7 +19,7 @@ import { buildStrippedWorkerEnv } from "../src/daemon.mjs";
 
 const DEFAULT_RPC = "https://rpc.mainnet.chain.robinhood.com";
 const DEFAULT_STIPEND_VAULT = "0x5A59D9cA990532277719160F0451a1e080F8Bc50";
-const DEFAULT_IDENTITY_REGISTRY = "0x29C2D5d592288ac73284e191A1396606AD1dD9A8";
+const DEFAULT_IDENTITY_REGISTRY = "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5";
 const DEFAULT_SERVICE_DIRECTORY = "0x3DcA380c19DEC315a785e0701C95e99A61acc400";
 const DEFAULT_USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 
@@ -44,8 +44,8 @@ export function derivePrincipalKeyInMemory(seedHex = process.env.PRINCIPAL_SEED_
     const derived = crypto.hkdfSync(
       "sha256",
       Buffer.from(clean, "hex"),
-      Buffer.from("principal-os:v3.1:4663", "utf8"),
-      Buffer.from("evm-signer-key", "utf8"),
+      Buffer.from("principal-os-v2", "utf8"),
+      Buffer.from("robinhood-4663-evm-secp256k1", "utf8"),
       32
     );
     wallet = new Wallet(`0x${Buffer.from(derived).toString("hex")}`);

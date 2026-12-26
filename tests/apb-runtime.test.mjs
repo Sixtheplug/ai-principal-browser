@@ -788,6 +788,7 @@ test("x402 v2 compute gateway: 402 split, paid proxy, secret scrubbing, replay/h
 
     // 7. daemon.requestPaidCompute respects read-only vs live
     const roRes = await roDaemon.requestPaidCompute({
+      skipSsrfCheck: true,
       url: `${gwBase}/v1/rpc`,
       body: { jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] },
       maxUsdg6: "5000",
@@ -798,6 +799,7 @@ test("x402 v2 compute gateway: 402 split, paid proxy, secret scrubbing, replay/h
 
     liveDaemon.ledger.syncOnchainNonce(ACCT, 1);
     const liveRes = await liveDaemon.requestPaidCompute({
+      skipSsrfCheck: true,
       url: `${gwBase}/v1/rpc`,
       body: { jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] },
       maxUsdg6: "5000",
@@ -1188,6 +1190,7 @@ test("P0-4 regression: daemon requestPaidCompute encodes real 97/3 USDG + OSTrea
   });
   try {
     const res = await daemon.requestPaidCompute({
+      skipSsrfCheck: true,
       url: "http://127.0.0.1:8402/v1/compute/jobs",
       body: { code: "() => 42" },
       maxUsdg6: "20000",
@@ -3137,6 +3140,72 @@ test("ORDER-0021: signer-worker pure v3.1.1 cutover — 0xdeadbeef fail-closed a
   } finally {
     child.kill("SIGTERM");
   }
+});
+
+test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS case (#104), HKDF parity (#100), v3.1.1 defaults (#101/#102), stateSync agentId (#105) & on-chain x402 discovery (#107)", async () => {
+  const fs = await import("node:fs");
+  const { createBrowserDaemon } = await import("../src/daemon.mjs");
+  const { resolveOmniboxUri } = await import("../src/browser/omnibox.mjs");
+  const { derivePrincipalKeyInMemory, buildBootstrapPayloads } = await import("../scripts/bootstrap-principal.mjs");
+  const { defaultFetchDirectory } = await import("../src/rails/x402-compute-client.mjs");
+
+  // #99: requestPaidCompute blocks HTTP metadata IP and uppercase HTTPS://127.0.0.1
+  let fetchCalled = false;
+  const d = createBrowserDaemon({
+    executionMode: "read-only",
+    auditDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    autoStartStateSync: false,
+    fetchFn: async () => { fetchCalled = true; return { ok: true, json: async () => ({}) }; },
+  });
+  await assert.rejects(() => d.requestPaidCompute({ url: "http://169.254.169.254/latest/meta-data/", body: {}, maxUsdg6: "1000" }), /SSRF_BLOCKED_PROTOCOL/);
+  await assert.rejects(() => d.requestPaidCompute({ url: "HTTPS://127.0.0.1/admin", body: {}, maxUsdg6: "1000" }), /SSRF_BLOCKED_HOST/);
+  assert.equal(fetchCalled, false, "SSRF URLs must be rejected before fetchFn is called");
+
+  // #105: runStateSyncCycle rejects omitted or invalid agentId=0
+  await assert.rejects(() => d.runStateSyncCycle({ agentIdOverride: 0 }), /STATE_SYNC_INVALID_AGENT_ID/);
+  await assert.rejects(() => d.runStateSyncCycle({ agentIdOverride: null }), /STATE_SYNC_INVALID_AGENT_ID/);
+  const okSync = await d.runStateSyncCycle({ agentIdOverride: 1 });
+  assert.equal(okSync.agentId, 1);
+  d.shutdown();
+
+  // #104: omnibox blocks RFC 4291 febf::1 and enforces DNS check on uppercase HTTPS://
+  await assert.rejects(() => resolveOmniboxUri("https://[febf::1]/", { skipDnsCheck: true }), /SSRF_BLOCKED_HOST/);
+  let dnsChecked = false;
+  await assert.rejects(
+    () => resolveOmniboxUri("HTTPS://rebind.example/", { dnsLookup: async () => { dnsChecked = true; return [{ address: "127.0.0.1" }]; } }),
+    /SSRF_BLOCKED_RESOLVED_IP/
+  );
+  assert.equal(dnsChecked, true, "Uppercase HTTPS:// must run DNS SSRF check");
+
+  // #100: HKDF-SHA256 derivation matches signer-worker.mjs verbatim for seed '11'.repeat(32)
+  const derived = derivePrincipalKeyInMemory("11".repeat(32));
+  assert.match(derived.address, /^0x[0-9a-fA-F]{40}$/);
+  assert.equal(
+    (await import("node:crypto")).createHash("sha256").update(derived.address).digest("hex"),
+    "3b8661dfdb187ff14f8b2e516fee80bb15e0e3d209c1a4dd365934c41de91be6"
+  );
+
+  // #101 & #102: v3.1.1 IdentityRegistry & PrincipalRiskKernel defaults
+  const payloads = buildBootstrapPayloads({ agentUri: "https://example.com/agent.json", sovereignAddress: derived.address, agentId: 1 });
+  assert.equal(payloads.identityRegistry.to, "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5");
+  const cfg = JSON.parse(fs.readFileSync("config/robinhood-4663.json", "utf8"));
+  const dep = JSON.parse(fs.readFileSync("deployments/robinhood-4663.json", "utf8"));
+  assert.equal(cfg.deployments.principalRiskKernel, "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39");
+  assert.equal(dep.contracts.PrincipalRiskKernel.address, "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39");
+
+  // #107: defaultFetchDirectory tags hosted fallback honestly (never fake isAttested:true / reputationScore:100)
+  const fallback = await defaultFetchDirectory({
+    serviceType: "market-snapshot",
+    fetchFn: async (u) => {
+      if (String(u).includes("rpc.mainnet")) return { ok: true, json: async () => ({ jsonrpc: "2.0", id: 1, result: "0x" }) };
+      return { ok: true, json: async () => ({ services: [{ service: "market-snapshot", amountUsdg6: "10000" }] }) };
+    },
+  });
+  assert.equal(fallback.length, 1);
+  assert.equal(fallback[0].source, "hosted_fallback");
+  assert.equal(fallback[0].isAttested, false);
+  assert.equal(fallback[0].reputationScore, null);
 });
 
 

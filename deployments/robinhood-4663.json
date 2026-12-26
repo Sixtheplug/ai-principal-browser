@@ -161,7 +161,7 @@
     "PrincipalRiskKernel": {
       "name": "PrincipalRiskKernel",
       "phase": "v3.1-kernel",
-      "address": "0xe82eCa02c18d836dDd59b65f6209FF1c01cAa6ad",
+      "address": "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39",
       "txHash": "0x851b911576aae695b1db2726598bbb1e76e2923227332f044a6693b9d6dc2602",
       "blockNumber": 145769077,
       "gasUsed": "2704250",

@@ -22,7 +22,7 @@ function isPrivateOrLocalHostname(hostname) {
   }
   if (ipType === 6) {
     if (h === "::1" || h === "::") return true;
-    if (h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80:")) return true;
+    if (h.startsWith("fc") || h.startsWith("fd") || /^fe[89ab][0-9a-f]:/i.test(h)) return true;
     if (h.startsWith("::ffff:") || h.startsWith("64:ff9b::") || h.startsWith("64:ff9b:1:")) return true;
     // IPv4-compatible IPv6 (e.g. ::127.0.0.1 or ::7f00:1)
     if (h.startsWith("::") && h !== "::1" && h !== "::") return true;
@@ -112,7 +112,7 @@ export async function resolveOmniboxUri(
 ) {
   const raw = String(uri || "").trim();
   if (!raw) throw new Error("INVALID_OMNIBOX_URI: empty uri");
-  if (!skipDnsCheck && (enforceDnsCheck || dnsLookup) && raw.startsWith("https://")) {
+  if (!skipDnsCheck && (enforceDnsCheck || dnsLookup) && /^https:\/\//i.test(raw)) {
     await assertSafeResolvedHost(raw, { dnsLookup: dnsLookup || dnsLookupDefault });
   }
 
