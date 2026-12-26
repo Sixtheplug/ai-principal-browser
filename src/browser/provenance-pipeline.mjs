@@ -16,22 +16,25 @@ export const OFFICIAL_SOURCE_DOMAINS = Object.freeze([
   "www.autonomousprincipal.com",
 ]);
 
+// Exact 12 live Chain 4663 notarized assets (#243: GLD included, unnotarized MSTR removed)
 export const DEFAULT_NOTARIZED_SYMBOLS = Object.freeze([
   "USDG",
-  "WETH",
-  "AAPL",
-  "MSFT",
-  "GOOGL",
-  "AMZN",
   "NVDA",
-  "META",
+  "AAPL",
   "TSLA",
+  "MSFT",
+  "AMZN",
+  "META",
+  "GOOGL",
   "SPY",
   "QQQ",
-  "MSTR",
+  "GLD",
+  "WETH",
 ]);
 
 const ALLOWLIST_SET = new Set(OFFICIAL_SOURCE_DOMAINS);
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECT_HOPS = 3;
 
 export function isOfficialSourceUrl(rawUrl) {
   try {
@@ -49,53 +52,129 @@ export async function fetchOfficialSourceProvenance(
   rawUrl,
   { fetchImpl = globalThis.fetch, dnsLookup = null, enforceDnsCheck = true, skipDnsCheck = false } = {}
 ) {
-  const check = isOfficialSourceUrl(rawUrl);
-  if (!check.ok) {
-    return {
-      ok: false,
-      verdict: "NO_ACTION",
-      code: "PROVENANCE_UNTRUSTED_SOURCE",
-      reason: check.reason,
-      url: String(rawUrl || ""),
-    };
-  }
-  try {
-    await resolveOmniboxUri(check.url, { dnsLookup, enforceDnsCheck, skipDnsCheck });
-  } catch (err) {
-    return {
-      ok: false,
-      verdict: "NO_ACTION",
-      code: "PROVENANCE_UNTRUSTED_SOURCE",
-      reason: `SSRF_BLOCKED:${err?.message || err}`,
-      url: check.url,
-    };
-  }
+  let currentUrl = String(rawUrl || "");
+  const visited = new Set();
 
-  const res = await fetchImpl(check.url);
-  if (!res.ok) {
+  for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
+    const check = isOfficialSourceUrl(currentUrl);
+    if (!check.ok) {
+      return {
+        ok: false,
+        verdict: "NO_ACTION",
+        code: "PROVENANCE_UNTRUSTED_SOURCE",
+        reason: check.reason,
+        url: currentUrl,
+      };
+    }
+    if (visited.has(check.url)) {
+      return {
+        ok: false,
+        verdict: "NO_ACTION",
+        code: "PROVENANCE_UNTRUSTED_SOURCE",
+        reason: "REDIRECT_LOOP",
+        url: check.url,
+      };
+    }
+    visited.add(check.url);
+
+    try {
+      await resolveOmniboxUri(check.url, { dnsLookup, enforceDnsCheck, skipDnsCheck });
+    } catch (err) {
+      return {
+        ok: false,
+        verdict: "NO_ACTION",
+        code: "PROVENANCE_UNTRUSTED_SOURCE",
+        reason: `SSRF_BLOCKED:${err?.message || err}`,
+        url: check.url,
+      };
+    }
+
+    const res = await fetchImpl(check.url, { redirect: "manual" });
+
+    // Validate final response URL if runtime populated it (#244)
+    if (res.url && String(res.url).trim() !== "") {
+      const finalCheck = isOfficialSourceUrl(res.url);
+      if (!finalCheck.ok) {
+        return {
+          ok: false,
+          verdict: "NO_ACTION",
+          code: "PROVENANCE_UNTRUSTED_SOURCE",
+          reason: `FINAL_URL_UNTRUSTED:${finalCheck.reason}`,
+          url: String(res.url),
+        };
+      }
+    }
+
+    // Manually validate every HTTP redirect hop (#244)
+    if (REDIRECT_STATUSES.has(res.status)) {
+      const loc = res.headers?.get?.("location");
+      if (!loc) {
+        return {
+          ok: false,
+          verdict: "NO_ACTION",
+          code: "PROVENANCE_UNTRUSTED_SOURCE",
+          reason: `REDIRECT_MISSING_LOCATION:${res.status}`,
+          url: check.url,
+        };
+      }
+      if (hop >= MAX_REDIRECT_HOPS) {
+        return {
+          ok: false,
+          verdict: "NO_ACTION",
+          code: "PROVENANCE_UNTRUSTED_SOURCE",
+          reason: `REDIRECT_MAX_HOPS_EXCEEDED:${MAX_REDIRECT_HOPS}`,
+          url: check.url,
+        };
+      }
+      try {
+        currentUrl = new URL(loc, check.url).toString();
+      } catch {
+        return {
+          ok: false,
+          verdict: "NO_ACTION",
+          code: "PROVENANCE_UNTRUSTED_SOURCE",
+          reason: "REDIRECT_MALFORMED_LOCATION",
+          url: String(loc),
+        };
+      }
+      continue;
+    }
+
+    if (!res.ok) {
+      return {
+        ok: false,
+        verdict: "NO_ACTION",
+        code: "PROVENANCE_FETCH_FAILED",
+        reason: `HTTP_${res.status}`,
+        url: check.url,
+      };
+    }
+
+    const rawBody = typeof res.arrayBuffer === "function"
+      ? Buffer.from(await res.arrayBuffer())
+      : Buffer.from(String(await res.text()), "utf8");
+    const provenanceHash = "sha256:" + crypto.createHash("sha256").update(rawBody).digest("hex");
+    const contentType = res.headers?.get?.("content-type") || "application/octet-stream";
+
     return {
-      ok: false,
-      verdict: "NO_ACTION",
-      code: "PROVENANCE_FETCH_FAILED",
-      reason: `HTTP_${res.status}`,
-      url: check.url,
+      ok: true,
+      verdict: "PROVENANCE_VERIFIED",
+      canonicalUrl: check.url,
+      host: check.host,
+      provenanceHash,
+      contentType,
+      byteLength: rawBody.length,
+      redirectHops: hop,
+      fetchedAt: new Date().toISOString(),
     };
   }
-  const rawBody = typeof res.arrayBuffer === "function"
-    ? Buffer.from(await res.arrayBuffer())
-    : Buffer.from(String(await res.text()), "utf8");
-  const provenanceHash = "sha256:" + crypto.createHash("sha256").update(rawBody).digest("hex");
-  const contentType = res.headers?.get?.("content-type") || "application/octet-stream";
 
   return {
-    ok: true,
-    verdict: "PROVENANCE_VERIFIED",
-    canonicalUrl: check.url,
-    host: check.host,
-    provenanceHash,
-    contentType,
-    byteLength: rawBody.length,
-    fetchedAt: new Date().toISOString(),
+    ok: false,
+    verdict: "NO_ACTION",
+    code: "PROVENANCE_UNTRUSTED_SOURCE",
+    reason: "REDIRECT_MAX_HOPS_EXCEEDED",
+    url: currentUrl,
   };
 }
 

@@ -2295,7 +2295,7 @@ test("ORDER-0005: v3.1.1-hybrid config parity & Glass UI workLoop / stateSync pa
   assert.equal(cfg.deployments.manifestVersion, "3.1.1");
   assert.equal(cfg.deployments.externalLiquidityBridgeDriver, "0x941BDD1AA614DA9485E6236F6233232f73058614");
   assert.equal(cfg.deployments.subAgentEscrowDriverV2, "0xBC6b81767e561a82a444E31c508A385b996ee679");
-  assert.equal(cfg.deployments.erc8004ReputationRegistry, "0xD00442CB25760F23f832C495412a0e58C204f94c");
+  assert.equal(cfg.deployments.erc8004ReputationRegistry, "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a");
   assert.equal(cfg.deployments.teeAttestationValidator, "0x589b211351AEEeb10e991a59a8247037Ad5624a5");
 
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -2392,7 +2392,7 @@ test("ORDER-0007: config/robinhood-4663.json and deployments/robinhood-4663.json
   assert.equal(cfg.deployments.manifestVersion, dep.version);
   assert.equal(dep.version, "3.1.1");
   assert.equal(Object.keys(dep.contracts).length, 25);
-  assert.equal(cfg.deployments.x402SettlementProofDriver, "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069");
+  assert.equal(cfg.deployments.x402SettlementProofDriver, "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7");
   assert.equal(dep.contracts.X402SettlementProofDriver.address, cfg.deployments.x402SettlementProofDriver);
   assert.equal(dep.contracts.ERC8004ReputationRegistry.address, cfg.deployments.erc8004ReputationRegistry);
   assert.equal(dep.contracts.ExternalLiquidityBridgeDriver.address, cfg.deployments.externalLiquidityBridgeDriver);

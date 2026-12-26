@@ -80,4 +80,35 @@ test("ORDER-0042 (#229): untrusted domain, SSRF/non-HTTPS, missing/tampered hash
   });
   assert.equal(rgti.verdict, "NO_ACTION");
   assert.equal(rgti.code, "ASSET_NOT_NOTARIZED");
+
+  // #243: MSTR is NOT notarized; GLD IS notarized
+  const mstr = evaluateProvenanceTradeGuard({ provenance: validProv, symbol: "MSTR", slippageBps: 10 });
+  assert.equal(mstr.verdict, "NO_ACTION");
+  assert.equal(mstr.code, "ASSET_NOT_NOTARIZED");
+
+  const gld = evaluateProvenanceTradeGuard({ provenance: validProv, symbol: "GLD", slippageBps: 10 });
+  assert.equal(gld.ok, true);
+  assert.equal(gld.verdict, "ALLOW_PROCEED");
+});
+
+test("ORDER-0044 (#244): manual redirect validation blocks HTTP 301/302/307/308 to untrusted domains & loopback/metadata IPs", async () => {
+  for (const [status, loc] of [
+    [301, "https://evil.example/payload"],
+    [302, "https://127.0.0.1/admin"],
+    [307, "https://169.254.169.254/latest/meta-data/"],
+    [308, "http://www.sec.gov/downgrade"],
+  ]) {
+    const res = await fetchOfficialSourceProvenance("https://www.sec.gov/start", {
+      skipDnsCheck: true,
+      fetchImpl: async () => ({
+        ok: false,
+        status,
+        url: "https://www.sec.gov/start",
+        headers: { get: (h) => (h.toLowerCase() === "location" ? loc : null) },
+      }),
+    });
+    assert.equal(res.ok, false, `Expected failure for ${status} -> ${loc}`);
+    assert.equal(res.verdict, "NO_ACTION");
+    assert.equal(res.code, "PROVENANCE_UNTRUSTED_SOURCE");
+  }
 });
