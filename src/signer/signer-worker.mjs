@@ -37,6 +37,8 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xbc6b81767e561a82a444e31c508a385b996ee679", // SubAgentEscrowDriverV2 (v3.1.1)
     "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
     "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069", // X402SettlementProofDriver (v3.1.1)
+    "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8", // DriverPackageStore (v3.1.2 sidecar)
+    "0x09f43b33d0c6b582ea94ad91499ae1feeaa990e7", // X402SettlementProofDriver (v3.1.2 sidecar)
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31", // PrincipalAccountFactory (v3.1.1)
     "0xf5cf34dee6555606d33133859dd21508fcee016b", // PrincipalEvolutionGovernor (v3.1.1)
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586", // PrincipalOSBondingCurve (v3.1.1)
@@ -133,7 +135,9 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x941bdd1aa614da9485e6236f6233232f73058614": new Set(["0xca8d8681"]), // ExternalLiquidityBridgeDriver: bridgeOut
   "0xbc6b81767e561a82a444e31c508a385b996ee679": new Set(["0xfabcecac", "0x46ffbd65", "0x21336410", "0x5a7e0dd8"]), // SubAgentEscrowDriverV2
   "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator
-  "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069": new Set(["0x4766f817"]), // X402SettlementProofDriver
+  "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069": new Set(["0x4766f817"]), // X402SettlementProofDriver (v3.1.1)
+  "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8": new Set(["0x6ede85a1", "0x900e92c4"]), // DriverPackageStore (v3.1.2 sidecar)
+  "0x09f43b33d0c6b582ea94ad91499ae1feeaa990e7": new Set(["0x4766f817"]), // X402SettlementProofDriver (v3.1.2 sidecar)
   "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31": new Set(["0x08b1bb13", "0x79e14803"]), // PrincipalAccountFactory v3.1.1
   "0xf5cf34dee6555606d33133859dd21508fcee016b": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // PrincipalEvolutionGovernor v3.1.1
   "0x2e01354c1a5f996f0a110f36e20cde93d1b80586": new Set(["0xd96a094a", "0xd79875eb"]), // PrincipalOSBondingCurve v3.1.1
