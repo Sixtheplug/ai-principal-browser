@@ -3661,6 +3661,34 @@ test("ORDER-0035 (#178): full canonical revoked/superseded denylist enforced on 
   assert.equal(okRail.osTreasuryAddress, CANONICAL_OS_TREASURY_4663);
 });
 
+test("ORDER-0036 (#180): denylist has >= 68 unique canonical revoked/deprecated addresses & blocks them even with allowNonCanonicalTreasury: true", async () => {
+  const fsMod = await import("node:fs");
+  const {
+    PrincipalMerchantRail,
+    CANONICAL_REVOKED_DENYLIST,
+    validateMerchantPrincipalAddress,
+    validateOsTreasuryAddress,
+  } = await import("../src/rails/x402-merchant.mjs");
+
+  const cfg = JSON.parse(fsMod.readFileSync("config/robinhood-4663.json", "utf8"));
+  const dep = JSON.parse(fsMod.readFileSync("deployments/robinhood-4663.json", "utf8"));
+  assert.ok(CANONICAL_REVOKED_DENYLIST.size >= 68, `Expected >= 68 denylisted addresses, got ${CANONICAL_REVOKED_DENYLIST.size}`);
+  assert.equal(cfg.revokedOrDeprecatedAddressesDoNotUse.length, CANONICAL_REVOKED_DENYLIST.size);
+  assert.equal(dep.revokedOrDeprecatedAddressesDoNotUse.length, CANONICAL_REVOKED_DENYLIST.size);
+
+  // Representative addresses from all 6 previously omitted sync.json categories
+  const validPrincipal = "0x5fFD27d236441190a93D7E8435bb21000b56b7be";
+  for (const addr of cfg.revokedOrDeprecatedAddressesDoNotUse) {
+    assert.throws(() => validateMerchantPrincipalAddress(addr), /MERCHANT_PRINCIPAL_INVALID/);
+    assert.throws(() => validateOsTreasuryAddress(addr, { allowNonCanonical: false }), /MERCHANT_TREASURY_INVALID/);
+    assert.throws(() => validateOsTreasuryAddress(addr, { allowNonCanonical: true }), /MERCHANT_TREASURY_INVALID/);
+    assert.throws(
+      () => new PrincipalMerchantRail({ principalAddress: validPrincipal, osTreasuryAddress: addr, allowNonCanonicalTreasury: true }),
+      /MERCHANT_TREASURY_INVALID/
+    );
+  }
+});
+
 
 
 

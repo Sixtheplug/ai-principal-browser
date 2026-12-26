@@ -19,9 +19,26 @@ export const CANONICAL_OS_TREASURY_4663 =
 
 const ZERO_ADDRESS_LOWER = `0x${"0".repeat(40)}`;
 const BURN_ADDRESS_LOWER = `0x${"0".repeat(36)}dead`;
-const REVOKED_LIST = Array.isArray(CHAIN_CONFIG?.revokedOrDeprecatedAddressesDoNotUse)
-  ? CHAIN_CONFIG.revokedOrDeprecatedAddressesDoNotUse.map((a) => String(a).toLowerCase())
-  : [];
+function collectAddressesRecursive(val, out) {
+  if (typeof val === "string") {
+    const ms = val.match(/0x[0-9a-fA-F]{40}/g);
+    if (ms) {
+      for (const a of ms) out.add(a.toLowerCase());
+    }
+  } else if (Array.isArray(val)) {
+    for (const item of val) collectAddressesRecursive(item, out);
+  } else if (val && typeof val === "object") {
+    for (const v of Object.values(val)) collectAddressesRecursive(v, out);
+  }
+}
+const revokedSet = new Set();
+collectAddressesRecursive(CHAIN_CONFIG?.revokedOrDeprecatedAddressesDoNotUse, revokedSet);
+for (const [k, v] of Object.entries(CHAIN_CONFIG || {})) {
+  if (/^superseded/i.test(k)) collectAddressesRecursive(v, revokedSet);
+}
+revokedSet.delete(CANONICAL_OS_TREASURY_4663.toLowerCase());
+revokedSet.delete(ZERO_ADDRESS_LOWER);
+const REVOKED_LIST = [...revokedSet];
 
 export const CANONICAL_REVOKED_DENYLIST = new Set(REVOKED_LIST);
 export const DISALLOWED_MERCHANT_PRINCIPALS = new Set([
