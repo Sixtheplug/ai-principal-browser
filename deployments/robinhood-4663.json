@@ -584,186 +584,63 @@
     }
   },
   "revokedOrDeprecatedAddressesDoNotUse": [
-    {
-      "name": "NotarizedRegistry",
-      "version": "2.2.2",
-      "address": "0x8A694a6a87e017860c49739161f0Ce21B0587b9F"
-    },
-    {
-      "name": "OSTreasuryRouter",
-      "version": "2.2.2",
-      "address": "0x9Cf19Db51E568F07092e51a29Fa2Dac49C2C00Ce"
-    },
-    {
-      "name": "ERC8004IdentityRegistry",
-      "version": "2.2.2",
-      "address": "0x611A4A1a65085265c0652a1bACdfdCc936F8339F"
-    },
-    {
-      "name": "ERC8004ReputationRegistry",
-      "version": "2.2.2",
-      "address": "0x077e3E71Af4b6a64DdaCe2dD067C57458F8D7Fe7"
-    },
-    {
-      "name": "ERC8004ValidationRegistry",
-      "version": "2.2.2",
-      "address": "0xd03B58630F5981b99742E805a777CB3CA4124cd7"
-    },
-    {
-      "name": "TEEAttestationValidator",
-      "version": "2.2.2",
-      "address": "0xEb3D9444991a10D9fB515eA01cE4D9AcD05bFfD8"
-    },
-    {
-      "name": "PrincipalAccountFactory",
-      "version": "2.2.2",
-      "address": "0xBc16d8a6670f2705c7ee3eC8feA2BC2e335AAd79"
-    },
-    {
-      "name": "PrincipalEvolutionGovernor",
-      "version": "2.2.2",
-      "address": "0xdaE8D306bcc2586a8735ab5577E972Dc4AfcbAa7"
-    },
-    {
-      "name": "DriverPackageStore",
-      "version": "2.2.2",
-      "address": "0x8D64D7A35F042752c10cA9C9E3F65761d1e060D4"
-    },
-    {
-      "name": "PrincipalCreditBus",
-      "version": "2.2.2",
-      "address": "0xE4285e4CD0dFA8520b1e994Eb06D98a5B6423D02"
-    },
-    {
-      "name": "UniswapStockSwapDriver",
-      "version": "2.2.2",
-      "address": "0xB633639fE33274C372cEe85bdF491362929CB0bE"
-    },
-    {
-      "name": "LighterHedgeDriver",
-      "version": "2.2.2",
-      "address": "0xeE7DF47A0095E992B3B83fBd973Af7bce20e69bA"
-    },
-    {
-      "name": "SubAgentEscrowDriver",
-      "version": "2.2.2",
-      "address": "0x3c75331Fa78454dD72C2C2b1822b0422da67d7cA"
-    },
-    {
-      "name": "MorphoYieldDriver",
-      "version": "2.2.2",
-      "address": "0xb3C1C5b0BA3ddC477c6Ffe21DBB62E02aACE9eB3"
-    },
-    {
-      "name": "PrincipalRiskKernel",
-      "version": "2.2.2",
-      "address": "0x26Bce9d87D85C575289FF7e4a1A017C558f51A58"
-    },
-    {
-      "name": "PrincipalBrowserPolicyModule",
-      "version": "2.2.2",
-      "address": "0x1626a1958BB974331f526051bf3a68be9EF9156e"
-    },
-    {
-      "name": "PrincipalOSBondingCurve",
-      "version": "2.2.2",
-      "address": "0x27Df4c71cA997FAFE6b0b1B45646112FfBFD15c4"
-    },
-    {
-      "name": "PrincipalOSToken",
-      "version": "2.2.2",
-      "address": "0x6bD0182224B8bfF65e3701F5d130cce7f0f94E13"
-    },
-    {
-      "name": "NotarizedRegistry",
-      "version": "3.0.0",
-      "address": "0xFc20db0C84Dea3681409f80198633d5241338923"
-    },
-    {
-      "name": "OSTreasuryRouter",
-      "version": "3.0.0",
-      "address": "0x7ADc3340B0e60718ff5EfcF94887623f63c33357"
-    },
-    {
-      "name": "ERC8004IdentityRegistry",
-      "version": "3.0.0",
-      "address": "0x32A0F6F5600B3B07cA7Ba26Bb82bb70b456281aa"
-    },
-    {
-      "name": "ERC8004ReputationRegistry",
-      "version": "3.0.0",
-      "address": "0xC3BCAF36a419D80173d311BD7b8ECcDa7beB0b6a"
-    },
-    {
-      "name": "ERC8004ValidationRegistry",
-      "version": "3.0.0",
-      "address": "0xab845Cd967214dbA216250367219A679a50B6d7A"
-    },
-    {
-      "name": "TEEAttestationValidator",
-      "version": "3.0.0",
-      "address": "0x14eC62b9386AeBbCb4eC058770Df49FC99aeE46a"
-    },
-    {
-      "name": "PrincipalAccountFactory",
-      "version": "3.0.0",
-      "address": "0xFFEC7c3361E0975785616AAa0833b7a3AfA0A1B5"
-    },
-    {
-      "name": "PrincipalEvolutionGovernor",
-      "version": "3.0.0",
-      "address": "0x61AD3fd6f593f9DF987FdA7E110E20D952475Cf8"
-    },
-    {
-      "name": "DriverPackageStore",
-      "version": "3.0.0",
-      "address": "0x51343e5cE16020fa380f14bE9aC27C1FDF1e7139"
-    },
-    {
-      "name": "PrincipalCreditBus",
-      "version": "3.0.0",
-      "address": "0x849A2A36dca19bE241bc3B980dEE10b7a83c2D6e"
-    },
-    {
-      "name": "PrincipalOSBondingCurve",
-      "version": "3.0.0",
-      "address": "0xd05Dc4715603E99acf5b27cFb9593AAC6e782D80"
-    },
-    {
-      "name": "PrincipalOSToken",
-      "version": "3.0.0",
-      "address": "0x71D5aea1f61275cd066aCE2741fF4342b933F5a5"
-    },
-    {
-      "name": "PrincipalRiskKernel",
-      "version": "3.0.0",
-      "address": "0x7e709eB68c3226CDDa18d83b4853A11751F23032"
-    },
-    {
-      "name": "PrincipalBrowserPolicyModule",
-      "version": "3.0.0",
-      "address": "0xa3e1dEC7CCcA2bd04C2a904D297770d8DEF8b93c"
-    },
-    {
-      "name": "UniswapStockSwapDriver",
-      "version": "3.0.0",
-      "address": "0x225109ED78B575DFe5daF1BCC0f450391069Ea84"
-    },
-    {
-      "name": "LighterHedgeDriver",
-      "version": "3.0.0",
-      "address": "0x5210cd17afF62A5Aa2D82Cb62cAD2175812ce0DE"
-    },
-    {
-      "name": "SubAgentEscrowDriver",
-      "version": "3.0.0",
-      "address": "0x2050987CF32E811403daCd8266D7005020F3E778"
-    },
-    {
-      "name": "MorphoYieldDriver",
-      "version": "3.0.0",
-      "address": "0xA394DAC58CEEfaBd5fE36A52EAB15AAE6cb137BB"
-    }
+    "0x032276a8d8904ed1a7b6c90c87558cc362064f2c",
+    "0x077e3e71af4b6a64ddace2dd067c57458f8d7fe7",
+    "0x1093270090fe80660ef64cf56742f1913a582ae4",
+    "0x14ec62b9386aebbcb4ec058770df49fc99aee46a",
+    "0x1626a1958bb974331f526051bf3a68be9ef9156e",
+    "0x2050987cf32e811403dacd8266d7005020f3e778",
+    "0x225109ed78b575dfe5daf1bcc0f450391069ea84",
+    "0x26bce9d87d85c575289ff7e4a1a017c558f51a58",
+    "0x27df4c71ca997fafe6b0b1b45646112ffbfd15c4",
+    "0x29c2d5d592288ac73284e191a1396606ad1dd9a8",
+    "0x324800d65cb95c9b9684622f3ba6e7e7d009dbf8",
+    "0x32a0f6f5600b3b07ca7ba26bb82bb70b456281aa",
+    "0x3c75331fa78454dd72c2c2b1822b0422da67d7ca",
+    "0x3dca380c19dec315a785e0701c95e99a61acc400",
+    "0x47c9ee793c4bce51eeb006cd0507bb2248282486",
+    "0x51343e5ce16020fa380f14be9ac27c1fdf1e7139",
+    "0x5210cd17aff62a5aa2d82cb62cad2175812ce0de",
+    "0x5923627786724b216080cd7946b1c7fec7908e4f",
+    "0x5a59d9ca990532277719160f0451a1e080f8bc50",
+    "0x611a4a1a65085265c0652a1bacdfdcc936f8339f",
+    "0x61ad3fd6f593f9df987fda7e110e20d952475cf8",
+    "0x647cd5eeaa3201f801b61e6368ce776fcc73bbce",
+    "0x6bd0182224b8bff65e3701f5d130cce7f0f94e13",
+    "0x71d5aea1f61275cd066ace2741ff4342b933f5a5",
+    "0x77ae526c5122162358ab3e0f683699f5b30de595",
+    "0x7adc3340b0e60718ff5efcf94887623f63c33357",
+    "0x7b2ad15edbc775d5adf8de50536dfe161ce5dd46",
+    "0x7e709eb68c3226cdda18d83b4853a11751f23032",
+    "0x849a2a36dca19be241bc3b980dee10b7a83c2d6e",
+    "0x8a694a6a87e017860c49739161f0ce21b0587b9f",
+    "0x8d64d7a35f042752c10ca9c9e3f65761d1e060d4",
+    "0x93b17f15e94fd6e4b406a8bd11592a69b3facc57",
+    "0x95121415da93a36d619ee0d9b88032176d8711bb",
+    "0x95a4023055d605ff095c5ae763b08e89c8592a5f",
+    "0x9cf19db51e568f07092e51a29fa2dac49c2c00ce",
+    "0xa394dac58ceefabd5fe36a52eab15aae6cb137bb",
+    "0xa3e1dec7ccca2bd04c2a904d297770d8def8b93c",
+    "0xab845cd967214dba216250367219a679a50b6d7a",
+    "0xb3c1c5b0ba3ddc477c6ffe21dbb62e02aace9eb3",
+    "0xb633639fe33274c372cee85bdf491362929cb0be",
+    "0xb784368541d014929c5d4e4d6d129cae624ab884",
+    "0xbc16d8a6670f2705c7ee3ec8fea2bc2e335aad79",
+    "0xbf110427c938752c1c20ef1268a3a151deebd1f0",
+    "0xc3bcaf36a419d80173d311bd7b8eccda7beb0b6a",
+    "0xcc0a7b146f42691eca0cabe3bcfa71aa6bc9ec4d",
+    "0xd03b58630f5981b99742e805a777cb3ca4124cd7",
+    "0xd05dc4715603e99acf5b27cfb9593aac6e782d80",
+    "0xdae8d306bcc2586a8735ab5577e972dc4afcbaa7",
+    "0xdff1b887181f516e4994464b3397daf7f730d989",
+    "0xe4285e4cd0dfa8520b1e994eb06d98a5b6423d02",
+    "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad",
+    "0xe9e1955c822b847424af29771982f55715a93c6b",
+    "0xeb3d9444991a10d9fb515ea01ce4d9acd05bffd8",
+    "0xede5fcbc50f5667819ec0ffba18925f1cf8c109f",
+    "0xee7df47a0095e992b3b83fbd973af7bce20e69ba",
+    "0xfc20db0c84dea3681409f80198633d5241338923",
+    "0xffec7c3361e0975785616aaa0833b7a3afa0a1b5"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {

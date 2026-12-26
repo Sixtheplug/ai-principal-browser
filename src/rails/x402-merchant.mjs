@@ -1,22 +1,38 @@
 import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { X402ReplayStore } from "./x402-replay-store.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CHAIN_CONFIG = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "..", "..", "config", "robinhood-4663.json"), "utf8")
+);
 
 export const MAINTENANCE_FEE_BPS = 300n;
 export const BPS_DENOM = 10_000n;
 export const CANONICAL_USDG_4663 = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
-export const CANONICAL_OS_TREASURY_4663 = "0x18A0a42E554877602606c981F466E72919F1B072";
+export const CANONICAL_OS_TREASURY_4663 =
+  CHAIN_CONFIG?.canonicalContracts4663?.OSTreasuryRouter ||
+  CHAIN_CONFIG?.mainnet?.osTreasuryRouter ||
+  "0x18A0a42E554877602606c981F466E72919F1B072";
 
 const ZERO_ADDRESS_LOWER = `0x${"0".repeat(40)}`;
 const BURN_ADDRESS_LOWER = `0x${"0".repeat(36)}dead`;
+const REVOKED_LIST = Array.isArray(CHAIN_CONFIG?.revokedOrDeprecatedAddressesDoNotUse)
+  ? CHAIN_CONFIG.revokedOrDeprecatedAddressesDoNotUse.map((a) => String(a).toLowerCase())
+  : [];
+
+export const CANONICAL_REVOKED_DENYLIST = new Set(REVOKED_LIST);
 export const DISALLOWED_MERCHANT_PRINCIPALS = new Set([
-  ZERO_ADDRESS_LOWER, // zero address
-  BURN_ADDRESS_LOWER, // burn address
-  "0xdff1b887181f516e4994464b3397daf7f730d989", // superseded v3.1.0 PrincipalEvolutionGovernor
+  ZERO_ADDRESS_LOWER,
+  BURN_ADDRESS_LOWER,
+  ...REVOKED_LIST,
 ]);
 export const DISALLOWED_OS_TREASURIES = new Set([
-  ZERO_ADDRESS_LOWER, // zero address
-  BURN_ADDRESS_LOWER, // burn address
-  "0x7adc3340b0e60718ff5efcf94887623f63c33357", // revoked v3.0.0 OSTreasuryRouter
+  ZERO_ADDRESS_LOWER,
+  BURN_ADDRESS_LOWER,
+  ...REVOKED_LIST,
 ]);
 
 export function validateMerchantPrincipalAddress(raw) {
@@ -38,12 +54,20 @@ export function validateMerchantPrincipalAddress(raw) {
     throw new Error("MERCHANT_PRINCIPAL_NOT_CONFIGURED: zero address is forbidden");
   }
   if (DISALLOWED_MERCHANT_PRINCIPALS.has(lower)) {
-    throw new Error(`MERCHANT_PRINCIPAL_INVALID: disallowed principalAddress "${trimmed}"`);
+    throw new Error(`MERCHANT_PRINCIPAL_INVALID: disallowed/revoked principalAddress "${trimmed}"`);
   }
   return trimmed;
 }
 
-export function validateOsTreasuryAddress(raw) {
+export function normalizeValidMerchantPrincipal(raw) {
+  try {
+    return validateMerchantPrincipalAddress(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function validateOsTreasuryAddress(raw, { allowNonCanonical = false } = {}) {
   if (raw === undefined) {
     return CANONICAL_OS_TREASURY_4663;
   }
@@ -54,8 +78,12 @@ export function validateOsTreasuryAddress(raw) {
   if (!trimmed || !/^0x[0-9a-fA-F]{40}$/.test(trimmed)) {
     throw new Error(`MERCHANT_TREASURY_INVALID: malformed osTreasuryAddress "${trimmed}"`);
   }
-  if (DISALLOWED_OS_TREASURIES.has(trimmed.toLowerCase())) {
-    throw new Error(`MERCHANT_TREASURY_INVALID: disallowed osTreasuryAddress "${trimmed}"`);
+  const lower = trimmed.toLowerCase();
+  if (DISALLOWED_OS_TREASURIES.has(lower)) {
+    throw new Error(`MERCHANT_TREASURY_INVALID: disallowed/revoked osTreasuryAddress "${trimmed}"`);
+  }
+  if (!allowNonCanonical && lower !== CANONICAL_OS_TREASURY_4663.toLowerCase()) {
+    throw new Error(`MERCHANT_TREASURY_INVALID: non-canonical osTreasuryAddress "${trimmed}"`);
   }
   return trimmed;
 }
@@ -78,6 +106,7 @@ export class PrincipalMerchantRail {
   constructor({
     principalAddress,
     osTreasuryAddress = CANONICAL_OS_TREASURY_4663,
+    allowNonCanonicalTreasury = false,
     assetAddress = CANONICAL_USDG_4663,
     chainId = 4663,
     baseResourceOrigin = null,
@@ -85,7 +114,7 @@ export class PrincipalMerchantRail {
     replayStore = null,
   } = {}) {
     this.principalAddress = validateMerchantPrincipalAddress(principalAddress);
-    this.osTreasuryAddress = validateOsTreasuryAddress(osTreasuryAddress);
+    this.osTreasuryAddress = validateOsTreasuryAddress(osTreasuryAddress, { allowNonCanonical: allowNonCanonicalTreasury });
     this.assetAddress = assetAddress;
     this.chainId = Number(chainId);
     this.baseResourceOrigin = baseResourceOrigin;

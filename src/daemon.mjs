@@ -17,7 +17,14 @@ import {
 } from "./browser/live-chain-reader.mjs";
 import { createGlassServer } from "./glass/server.mjs";
 import { PrincipalLedger, SequencerInclusionWatchdog } from "./state/ledger.mjs";
-import { PrincipalMerchantRail, CANONICAL_OS_TREASURY_4663, CANONICAL_USDG_4663 } from "./rails/x402-merchant.mjs";
+import {
+  PrincipalMerchantRail,
+  CANONICAL_OS_TREASURY_4663,
+  CANONICAL_USDG_4663,
+  DISALLOWED_MERCHANT_PRINCIPALS,
+  normalizeValidMerchantPrincipal,
+} from "./rails/x402-merchant.mjs";
+export { DISALLOWED_MERCHANT_PRINCIPALS, normalizeValidMerchantPrincipal };
 import {
   callX402Compute,
   callX402Service,
@@ -57,19 +64,6 @@ export const DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS = new Set([
   `0x${"0".repeat(40)}`, // zero address
   BURN_ADDRESS_LOWER, // burn address
 ]);
-export const DISALLOWED_MERCHANT_PRINCIPALS = new Set([
-  `0x${"0".repeat(40)}`, // zero address
-  BURN_ADDRESS_LOWER, // burn address
-  "0xdff1b887181f516e4994464b3397daf7f730d989", // superseded v3.1.0 PrincipalEvolutionGovernor
-]);
-
-export function normalizeValidMerchantPrincipal(raw) {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!/^0x[0-9a-fA-F]{40}$/.test(trimmed)) return null;
-  if (DISALLOWED_MERCHANT_PRINCIPALS.has(trimmed.toLowerCase())) return null;
-  return trimmed;
-}
 
 export function buildStrippedWorkerEnv(sourceEnv = process.env) {
   const clean = {};

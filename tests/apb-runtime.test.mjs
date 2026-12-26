@@ -3592,6 +3592,75 @@ test("ORDER-0034 (#169): PrincipalMerchantRail & compute gateway reject zero, bu
   assert.equal(settled.receipt.settled, true);
 });
 
+test("ORDER-0035 (#178): full canonical revoked/superseded denylist enforced on principalAddress & osTreasuryAddress across rail, gateway & daemon", async () => {
+  const fsMod = await import("node:fs");
+  const {
+    PrincipalMerchantRail,
+    CANONICAL_OS_TREASURY_4663,
+    CANONICAL_REVOKED_DENYLIST,
+    validateMerchantPrincipalAddress,
+    validateOsTreasuryAddress,
+  } = await import("../src/rails/x402-merchant.mjs");
+  const { createComputeGatewayServer } = await import("../src/rails/x402-compute-gateway.mjs");
+  const { createBrowserDaemon, normalizeValidMerchantPrincipal } = await import("../src/daemon.mjs");
+
+  const cfg = JSON.parse(fsMod.readFileSync("config/robinhood-4663.json", "utf8"));
+  const dep = JSON.parse(fsMod.readFileSync("deployments/robinhood-4663.json", "utf8"));
+  assert.ok(Array.isArray(cfg.revokedOrDeprecatedAddressesDoNotUse) && cfg.revokedOrDeprecatedAddressesDoNotUse.length >= 50);
+  assert.equal(cfg.revokedOrDeprecatedAddressesDoNotUse.length, dep.revokedOrDeprecatedAddressesDoNotUse.length);
+  assert.equal(CANONICAL_REVOKED_DENYLIST.size, cfg.revokedOrDeprecatedAddressesDoNotUse.length);
+
+  // Sample & full sweep: every single address in config denylist MUST be rejected on both principal & treasury
+  const validPrincipal = "0x5fFD27d236441190a93D7E8435bb21000b56b7be";
+  for (const revokedAddr of cfg.revokedOrDeprecatedAddressesDoNotUse) {
+    assert.throws(() => validateMerchantPrincipalAddress(revokedAddr), /MERCHANT_PRINCIPAL_INVALID/);
+    assert.equal(normalizeValidMerchantPrincipal(revokedAddr), null);
+    assert.throws(() => new PrincipalMerchantRail({ principalAddress: revokedAddr }), /MERCHANT_PRINCIPAL_INVALID/);
+    assert.throws(() => createComputeGatewayServer({ merchantPayTo: revokedAddr }), /MERCHANT_PRINCIPAL_INVALID/);
+    assert.throws(() => validateOsTreasuryAddress(revokedAddr), /MERCHANT_TREASURY_INVALID/);
+    assert.throws(
+      () => new PrincipalMerchantRail({ principalAddress: validPrincipal, osTreasuryAddress: revokedAddr }),
+      /MERCHANT_TREASURY_INVALID/
+    );
+  }
+
+  // Non-canonical arbitrary treasury address rejected by default; allowed only with explicit opt-in
+  const arbitraryAddr = `0x${"2".repeat(40)}`;
+  assert.throws(
+    () => new PrincipalMerchantRail({ principalAddress: validPrincipal, osTreasuryAddress: arbitraryAddr }),
+    /MERCHANT_TREASURY_INVALID/
+  );
+  const optedIn = new PrincipalMerchantRail({
+    principalAddress: validPrincipal,
+    osTreasuryAddress: arbitraryAddr,
+    allowNonCanonicalTreasury: true,
+  });
+  assert.equal(optedIn.osTreasuryAddress, arbitraryAddr);
+
+  // Daemon rejects a revoked v3.0.0 OSTreasuryRouter passed as merchantPrincipalAddress
+  const d = createBrowserDaemon({
+    configPath: "config/robinhood-4663.json",
+    stateSyncOnBoot: false,
+    ledgerDbPath: ":memory:",
+    canaryDbPath: ":memory:",
+    auditDbPath: ":memory:",
+    merchantPrincipalAddress: cfg.revokedOrDeprecatedAddressesDoNotUse[0],
+  });
+  try {
+    assert.equal(d.merchant, null);
+    assert.throws(
+      () => d.createMerchantChallenge({ resourceUrl: "https://merchant.example/x402", priceUsdg6: 1000n }),
+      /MERCHANT_PRINCIPAL_NOT_CONFIGURED/
+    );
+  } finally {
+    d.shutdown();
+  }
+
+  // Canonical treasury still succeeds cleanly
+  const okRail = new PrincipalMerchantRail({ principalAddress: validPrincipal, osTreasuryAddress: CANONICAL_OS_TREASURY_4663 });
+  assert.equal(okRail.osTreasuryAddress, CANONICAL_OS_TREASURY_4663);
+});
+
 
 
 
