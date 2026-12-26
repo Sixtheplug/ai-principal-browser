@@ -21,7 +21,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry
     "0x18a0a42e554877602606c981f466e72919f1b072", // OSTreasuryRouter
     "0x609e2ddae15415b2204fa790f8120a36b012ba39", // ERC8004ValidationRegistry
-    "0x9f4f11c5c803380a9a4946e6eaa27f5f92c282d6", // DriverPackageStore
+    "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8", // DriverPackageStore (v3.1.2)
     "0xf470f70384cd509b987eece71131b04117c4c1e4", // PrincipalCreditBus
     "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only)
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
@@ -36,14 +36,14 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x941bdd1aa614da9485e6236f6233232f73058614", // ExternalLiquidityBridgeDriver (v3.1.1)
     "0xbc6b81767e561a82a444e31c508a385b996ee679", // SubAgentEscrowDriverV2 (v3.1.1)
     "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
-    "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069", // X402SettlementProofDriver (v3.1.1)
+    "0x09f43b33d0c6b582ea94ad91499ae1feeaa990e7", // X402SettlementProofDriver (v3.1.2)
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31", // PrincipalAccountFactory (v3.1.1)
     "0xf5cf34dee6555606d33133859dd21508fcee016b", // PrincipalEvolutionGovernor (v3.1.1)
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586", // PrincipalOSBondingCurve (v3.1.1)
     "0xa9de6799adda97bf948c598e98bbf69216ee1ea5", // ERC8004IdentityRegistry (v3.1.1)
     "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel (v3.1.1 shared template — locked)
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4", // PrincipalOSToken (v3.1.1)
-    "0xd00442cb25760f23f832c495412a0e58c204f94c", // ERC8004ReputationRegistry (v3.1.1 constructor-wired)
+    "0xfc5dcd17be494a4c2d48c7c891efbc3b319a8e0a", // ERC8004ReputationRegistry (v3.1.2 constructor-wired)
     "0xdbab61109c603435b1c887de2aaeb0744a6c13d9", // Principal #1 patched v3.1.1 kernel clone
     "0x0d7332f39dae3745bc19867e31d7ae024d697581", // Principal #2 patched v3.1.1 kernel clone
   ].map((a) => a.toLowerCase())
@@ -108,8 +108,8 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x18a0a42e554877602606c981f466e72919f1b072": new Set(["0x767d9568"]), // depositUsdgRevenue
   // ERC8004ValidationRegistry
   "0x609e2ddae15415b2204fa790f8120a36b012ba39": new Set(["0xcfca9e66", "0xdd85c37b"]), // validationRequest, submitValidation
-  // DriverPackageStore
-  "0x9f4f11c5c803380a9a4946e6eaa27f5f92c282d6": new Set(["0x6ede85a1", "0x900e92c4"]), // submitPackage, claimRoyalty
+  // DriverPackageStore (v3.1.2)
+  "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8": new Set(["0x6ede85a1", "0x900e92c4"]), // submitPackage, claimRoyalty
   // PrincipalCreditBus
   "0xf470f70384cd509b987eece71131b04117c4c1e4": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
   // PrincipalBrowserPolicyModule (view-only policy guard)
@@ -133,14 +133,14 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x941bdd1aa614da9485e6236f6233232f73058614": new Set(["0xca8d8681"]), // ExternalLiquidityBridgeDriver: bridgeOut
   "0xbc6b81767e561a82a444e31c508a385b996ee679": new Set(["0xfabcecac", "0x46ffbd65", "0x21336410", "0x5a7e0dd8"]), // SubAgentEscrowDriverV2
   "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator
-  "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069": new Set(["0x4766f817"]), // X402SettlementProofDriver
+  "0x09f43b33d0c6b582ea94ad91499ae1feeaa990e7": new Set(["0x4766f817"]), // X402SettlementProofDriver (v3.1.2)
   "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31": new Set(["0x08b1bb13", "0x79e14803"]), // PrincipalAccountFactory v3.1.1
   "0xf5cf34dee6555606d33133859dd21508fcee016b": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // PrincipalEvolutionGovernor v3.1.1
   "0x2e01354c1a5f996f0a110f36e20cde93d1b80586": new Set(["0xd96a094a", "0xd79875eb"]), // PrincipalOSBondingCurve v3.1.1
   "0xa9de6799adda97bf948c598e98bbf69216ee1ea5": new Set(["0xa786b570", "0x8351f199"]), // ERC8004IdentityRegistry v3.1.1
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39": new Set(), // PrincipalRiskKernel v3.1.1 shared template (locked — no direct writes)
   "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4": new Set(["0xa9059cbb", "0x095ea7b3"]), // PrincipalOSToken v3.1.1: transfer, approve
-  "0xd00442cb25760f23f832c495412a0e58c204f94c": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry v3.1.1: postFeedback
+  "0xfc5dcd17be494a4c2d48c7c891efbc3b319a8e0a": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry v3.1.2: postFeedback only
   "0xdbab61109c603435b1c887de2aaeb0744a6c13d9": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #1 patched v3.1.1 clone: commitAuditRoot, depositLighterMargin
   "0x0d7332f39dae3745bc19867e31d7ae024d697581": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #2 patched v3.1.1 clone: commitAuditRoot, depositLighterMargin
 };

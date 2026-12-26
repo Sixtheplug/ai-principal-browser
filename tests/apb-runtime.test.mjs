@@ -2332,7 +2332,7 @@ test("ORDER-0006: signer-worker allows 4 promoted v3.1.1 drop-ins with valid sel
     const validCalls = [
       ["0x941BDD1AA614DA9485E6236F6233232f73058614", "0xca8d8681" + "0".repeat(128)],
       ["0xBC6b81767e561a82a444E31c508A385b996ee679", "0xfabcecac" + "0".repeat(128)],
-      ["0xD00442CB25760F23f832C495412a0e58C204f94c", "0x0e4603b8" + "0".repeat(128)],
+      ["0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", "0x0e4603b8" + "0".repeat(128)],
       ["0x589b211351AEEeb10e991a59a8247037Ad5624a5", "0x980dbf03" + "0".repeat(128)],
     ];
     for (const [to, data] of validCalls) {
@@ -2426,7 +2426,7 @@ test("ORDER-0008: signer-worker allows settleX402Payment on X402SettlementProofD
     const okX402 = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+        to: "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
         data: "0x4766f817" + "0".repeat(192),
         value: "0",
         chainId: 4663,
@@ -2442,7 +2442,7 @@ test("ORDER-0008: signer-worker allows settleX402Payment on X402SettlementProofD
     const badX402 = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+        to: "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
         data: "0xdeadbeef" + "0".repeat(64),
         value: "0",
         chainId: 4663,
@@ -2846,7 +2846,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
     "0xf5cf34dee6555606d33133859dd21508fcee016b",
-    "0x9f4F11C5c803380A9a4946E6eaA27F5f92c282D6",
+    "0xBf6ac47AAF0Eb63883911e9d7A3cc14eDca125e8",
     "0xf470f70384CD509b987EECe71131B04117c4C1e4",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
@@ -2862,9 +2862,9 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x6C4FCd4C8f0cD0646567154A10296670fff65E22",
     "0x941bdd1aa614da9485e6236f6233232f73058614",
     "0xbc6b81767e561a82a444e31c508a385b996ee679",
-    "0xd00442cb25760f23f832c495412a0e58c204f94c",
+    "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
     "0x589b211351aeeeb10e991a59a8247037ad5624a5",
-    "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069",
+    "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
     "0xdbab61109c603435b1c887de2aaeb0744a6c13d9",
     "0x0d7332f39dae3745bc19867e31d7ae024d697581",
   ];
@@ -2901,7 +2901,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     const okRep = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0xd00442cb25760f23f832c495412a0e58c204f94c",
+        to: "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
         data: "0x0e4603b8" + "0".repeat(128),
         value: "0",
         chainId: 4663,
@@ -3133,7 +3133,7 @@ test("ORDER-0021: signer-worker pure v3.1.1 cutover — 0xdeadbeef fail-closed a
     // 4) Active v3.1.1 ERC8004ReputationRegistry (0xD004...f94c) allows postFeedback (0x0e4603b8)
     const repOk = await send({
       type: "sign_and_send",
-      tx: { to: "0xD00442CB25760F23f832C495412a0e58C204f94c", data: "0x0e4603b8" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      tx: { to: "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", data: "0x0e4603b8" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
       broadcast: false,
     });
     assert.equal(repOk.ok, true, `Expected allow for postFeedback on 0xD004...f94c, got ${repOk.error}`);
@@ -3221,7 +3221,7 @@ test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks w
         "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39:0xdeadbeef", // locked v3.1.1 template — MUST be ignored
         "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad:0xdeadbeef", // locked v3.1.0 template — MUST be ignored
         "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2:0xdeadbeef", // view-only DCAP verifier — MUST be ignored
-        "0xD00442CB25760F23f832C495412a0e58C204f94c:0x12345678", // valid target-scoped override on writable target
+        "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a:0x12345678", // valid target-scoped override on writable target
       ].join(","),
     },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -3245,7 +3245,7 @@ test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks w
     for (const to of [
       "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39", // locked v3.1.1 template
       "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2", // view-only DCAP verifier
-      "0xD00442CB25760F23f832C495412a0e58C204f94c", // writable target must NOT get bare 0xdeadbeef
+      "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", // writable target must NOT get bare 0xdeadbeef
       "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", // USDG must NOT get bare 0xdeadbeef
     ]) {
       const r = await send({
@@ -3260,7 +3260,7 @@ test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks w
     // Valid target-scoped override on writable target still succeeds
     const scopedOk = await send({
       type: "sign_and_send",
-      tx: { to: "0xD00442CB25760F23f832C495412a0e58C204f94c", data: "0x12345678" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      tx: { to: "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", data: "0x12345678" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
       broadcast: false,
     });
     assert.equal(scopedOk.ok, true, `Expected scoped override allow, got ${scopedOk.error}`);
