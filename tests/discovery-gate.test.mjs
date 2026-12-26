@@ -101,3 +101,35 @@ test("ORDER-0039 (#195): verifyDiscoveryGate fails closed on bytecode drift, gov
   assert.equal(revRes.ok, false);
   assert.ok(revRes.violations.some((v) => v.startsWith("REVOKED_ADDRESS_LEAK:")));
 });
+
+test("ORDER-0040 (#212): verifyDiscoveryGate accepts honest pre-graduation INV-01 owners and tracks graduationPending", async () => {
+  const bundle = makeMockBundle();
+  const p1 = "0x5fFD27d236441190a93D7E8435bb21000b56b7be".toLowerCase();
+  bundle.graduationGovernance = bundle.graduationGovernance.map((g) =>
+    g.name === "TEEAttestationValidator" ? { ...g, owner: p1, alignedToGovernor: false } : g
+  );
+  const fetchPreGrad = async (_url, opts) => {
+    const req = JSON.parse(opts.body);
+    if (req.method === "eth_getCode") {
+      const target = req.params[0].toLowerCase();
+      const c = bundle.contracts.find((x) => x.address.toLowerCase() === target);
+      return { ok: true, json: async () => ({ jsonrpc: "2.0", id: req.id, result: "0x" + "aa".repeat(c?.expectedBytes ?? 0) }) };
+    }
+    if (req.method === "eth_call" && req.params[0].data === "0x8da5cb5b") {
+      const target = req.params[0].to.toLowerCase();
+      const g = bundle.graduationGovernance.find((x) => x.address.toLowerCase() === target);
+      const addr = (g?.owner || bundle.governorAddress).slice(2).toLowerCase().padStart(64, "0");
+      return { ok: true, json: async () => ({ jsonrpc: "2.0", id: req.id, result: "0x" + addr }) };
+    }
+    if (req.method === "eth_call" && req.params[0].data === "0x134e18f4") {
+      const addr = bundle.identityRegistryAddress.slice(2).toLowerCase().padStart(64, "0");
+      return { ok: true, json: async () => ({ jsonrpc: "2.0", id: req.id, result: "0x" + addr }) };
+    }
+    return { ok: true, json: async () => ({ jsonrpc: "2.0", id: req.id, result: "0x" }) };
+  };
+  const res = await verifyDiscoveryGate({ proof: bundle, localManifestPath: MANIFEST_PATH, fetchImpl: fetchPreGrad });
+  assert.equal(res.ok, true);
+  assert.equal(res.graduationAlignedCount, 5);
+  assert.equal(res.graduationPending.length, 1);
+  assert.equal(res.graduationPending[0].name, "TEEAttestationValidator");
+});
