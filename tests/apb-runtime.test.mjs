@@ -3208,6 +3208,66 @@ test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS 
   assert.equal(fallback[0].reputationScore, null);
 });
 
+test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks widening locked templates / view-only contracts (#103)", async () => {
+  const { fork } = await import("node:child_process");
+  const workerPath = path.resolve("src/signer/signer-worker.mjs");
+  const child = fork(workerPath, [], {
+    env: {
+      ...process.env,
+      PRINCIPAL_SEED_HEX: "11".repeat(32),
+      WORKER_ALLOWED_SELECTORS: [
+        "0xdeadbeef", // bare selector — MUST be ignored
+        "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39:0xdeadbeef", // locked v3.1.1 template — MUST be ignored
+        "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad:0xdeadbeef", // locked v3.1.0 template — MUST be ignored
+        "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2:0xdeadbeef", // view-only DCAP verifier — MUST be ignored
+        "0xD00442CB25760F23f832C495412a0e58C204f94c:0x12345678", // valid target-scoped override on writable target
+      ].join(","),
+    },
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let seq = 0;
+  const send = (msg) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => reject(new Error("SIGNER_TIMEOUT")), 4000);
+      const onMsg = (resp) => {
+        if (resp?.id !== id) return;
+        clearTimeout(timer);
+        child.off("message", onMsg);
+        resolve(resp);
+      };
+      child.on("message", onMsg);
+      child.send({ ...msg, id });
+    });
+
+  try {
+    for (const to of [
+      "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39", // locked v3.1.1 template
+      "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2", // view-only DCAP verifier
+      "0xD00442CB25760F23f832C495412a0e58C204f94c", // writable target must NOT get bare 0xdeadbeef
+      "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", // USDG must NOT get bare 0xdeadbeef
+    ]) {
+      const r = await send({
+        type: "sign_and_send",
+        tx: { to, data: "0xdeadbeef" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+        broadcast: false,
+      });
+      assert.equal(r.ok, false, `Expected 0xdeadbeef denial on ${to}`);
+      assert.match(String(r.error || ""), /WORKER_POLICY_/);
+    }
+
+    // Valid target-scoped override on writable target still succeeds
+    const scopedOk = await send({
+      type: "sign_and_send",
+      tx: { to: "0xD00442CB25760F23f832C495412a0e58C204f94c", data: "0x12345678" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      broadcast: false,
+    });
+    assert.equal(scopedOk.ok, true, `Expected scoped override allow, got ${scopedOk.error}`);
+  } finally {
+    child.kill();
+  }
+});
+
 
 
 

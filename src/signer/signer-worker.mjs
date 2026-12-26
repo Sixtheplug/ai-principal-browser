@@ -145,24 +145,29 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x0d7332f39dae3745bc19867e31d7ae024d697581": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #2 patched v3.1.1 clone: commitAuditRoot, depositLighterMargin
 };
 
+const NON_WIDENABLE_TARGETS = new Set([
+  "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel v3.1.1 shared template (locked)
+  "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel v3.1.0 shared template (locked)
+  "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier (view-only)
+]);
+
 function getExtraAllowedSelectors() {
   const raw = String(process.env.WORKER_ALLOWED_SELECTORS || "").trim();
   const scoped = new Map();
-  const global = new Set();
-  if (!raw) return { scoped, global };
+  if (!raw) return scoped;
   for (const item of raw.split(",")) {
     const s = item.trim().toLowerCase();
-    if (s.includes(":")) {
-      const [t, sel] = s.split(":");
-      if (/^0x[0-9a-f]{40}$/.test(t) && /^0x[0-9a-f]{8}$/.test(sel)) {
-        if (!scoped.has(t)) scoped.set(t, new Set());
-        scoped.get(t).add(sel);
-      }
-    } else if (/^0x[0-9a-f]{8}$/.test(s)) {
-      global.add(s);
-    }
+    // Strictly require target-scoped 0x<40-hex>:0x<8-hex>; ignore bare 4-byte selectors (#103)
+    if (!s.includes(":")) continue;
+    const parts = s.split(":");
+    if (parts.length !== 2) continue;
+    const [t, sel] = parts;
+    if (!/^0x[0-9a-f]{40}$/.test(t) || !/^0x[0-9a-f]{8}$/.test(sel)) continue;
+    if (NON_WIDENABLE_TARGETS.has(t)) continue;
+    if (!scoped.has(t)) scoped.set(t, new Set());
+    scoped.get(t).add(sel);
   }
-  return { scoped, global };
+  return scoped;
 }
 
 function enforceWorkerPolicy(tx) {
@@ -209,9 +214,9 @@ function enforceWorkerPolicy(tx) {
   if (data && data !== "0x" && data.length >= 10) {
     const selector = data.slice(0, 10);
     const targetAllow = CANONICAL_ALLOWED_SELECTORS[to];
-    const { scoped, global } = getExtraAllowedSelectors();
+    const scoped = getExtraAllowedSelectors();
     const scopedAllow = scoped.get(to);
-    const inExtra = Boolean((scopedAllow && scopedAllow.has(selector)) || global.has(selector));
+    const inExtra = Boolean(!NON_WIDENABLE_TARGETS.has(to) && scopedAllow && scopedAllow.has(selector));
     const inCanonical = Boolean(targetAllow && targetAllow.has(selector));
     if (!inCanonical && !inExtra) {
       throw new Error(`WORKER_POLICY_SELECTOR_DENIED: selector ${selector} is not allowed on ${to}`);
