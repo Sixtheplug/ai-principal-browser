@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fork } from "node:child_process";
+import { Wallet } from "ethers";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const WORKER_PATH = path.resolve(__dirname, "../src/signer/signer-worker.mjs");
+
+const V321_KERNEL_TEMPLATE = "0x7128419b66fbB94C4cEA7DC112C348dd160E765e";
+const REFERRAL_ROUTER_0052 = "0x45Ac2123640a959Fa44d4791F105727D0Ec14Abb";
+const SUPERSEDED_REFERRAL_0049 = "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2";
+const SUPERSEDED_ARB_0047 = "0x86fC371c7437563EE71E59B5AA3b2e46D178042B";
+const SUPERSEDED_SWARM_0045 = "0xA1259Cf8e2160A84712C3568bC88F12a22893D48";
+const ESCROW_ARB_0049 = "0xCb2934AcE0ABd4e32C1ABeA39B06aC8D09aF839d";
+const TASK_ORDERBOOK_0049 = "0x6Fb1e6E54aB7742022eC0E412746a412ABC485e9";
+const MORPHO_V32 = "0xA86545Ec98Dd1FF380F6Ed2b59236D55De4A832d";
+const SWARM_FACTORY = "0xD6726472d0BdAcE615393643D307ff1892Dc2274";
+const COMPUTE_STREAM = "0xE594406e9445aaCf78D910b1BE19700d3Ba76861";
+
+test("ORDER-0055: signer-worker allows minimal v3.2/Phase-3 selectors, locks V321 template & blocks 99-entry denylist", async () => {
+  const wallet = Wallet.createRandom();
+  const child = fork(WORKER_PATH, [], {
+    env: {
+      ...process.env,
+      AGENT_SIGNER_PRIVATE_KEY: wallet.privateKey,
+      WORKER_ALLOWED_TARGETS: `${SUPERSEDED_REFERRAL_0049},${SUPERSEDED_ARB_0047},${SUPERSEDED_SWARM_0045}`,
+      WORKER_ALLOWED_SELECTORS: `${V321_KERNEL_TEMPLATE}:0x9cae27d2,${V321_KERNEL_TEMPLATE}:0xf1fc26e2`,
+    },
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let seq = 0;
+  const send = (msg) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => { child.off("message", onMsg); reject(new Error("timeout")); }, 5000);
+      const onMsg = (m) => { if (m && m.id === id) { clearTimeout(timer); child.off("message", onMsg); resolve(m); } };
+      child.on("message", onMsg);
+      child.send({ ...msg, id });
+    });
+
+  try {
+    const pad = "00".repeat(32);
+
+    // 1. PrincipalRiskKernelV321 shared template MUST stay hard-blocked even with env widening
+    for (const sel of ["0x9cae27d2", "0xf1fc26e2", "0x12345678"]) {
+      const r = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to: V321_KERNEL_TEMPLATE, data: sel + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      });
+      assert.equal(r.ok, false);
+      assert.match(String(r.error || ""), /WORKER_POLICY_SELECTOR_DENIED/);
+    }
+
+    // 2. Superseded ORDER-0045/0047/0049 targets MUST stay purged even with WORKER_ALLOWED_TARGETS
+    for (const [to, sel] of [
+      [SUPERSEDED_REFERRAL_0049, "0x209ab711"],
+      [SUPERSEDED_ARB_0047, "0xa694fc3a"],
+      [SUPERSEDED_SWARM_0045, "0xde652816"],
+    ]) {
+      const r = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to, data: sel + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      });
+      assert.equal(r.ok, false);
+      assert.match(String(r.error || ""), /WORKER_POLICY_DENIED/);
+    }
+
+    // 3. Unallowlisted admin selectors MUST fail closed
+    for (const [to, sel] of [
+      [ESCROW_ARB_0049, "0x035aea30"], // setTaskOrderbook (locked)
+      [MORPHO_V32, "0xcd61dd82"], // emergencyUnwind
+    ]) {
+      const r = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to, data: sel + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      });
+      assert.equal(r.ok, false);
+      assert.match(String(r.error || ""), /WORKER_POLICY_SELECTOR_DENIED/);
+    }
+
+    // 4. Minimal explicit Phase-3 / v3.2 selectors MUST sign cleanly
+    for (const [to, sel] of [
+      [REFERRAL_ROUTER_0052, "0x209ab711"], // registerReferral
+      [TASK_ORDERBOOK_0049, "0x750ba03b"], // createTask
+      [SWARM_FACTORY, "0xf4500675"], // createSwarm
+      [COMPUTE_STREAM, "0xf0ca465a"], // createStream
+    ]) {
+      const ok = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to, data: sel + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      });
+      assert.equal(ok.ok, true, `${to}:${sel} failed: ${ok.error || ""}`);
+    }
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
