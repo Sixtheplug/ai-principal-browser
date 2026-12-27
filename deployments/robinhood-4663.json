@@ -609,11 +609,10 @@
       "quoteUsd18For1Usdg": "1000207180000000000"
     },
     "reputationRegistryX402ProofStatus": {
-      "activeReputationRegistry": "0xD00442CB25760F23f832C495412a0e58C204f94c",
-      "activeV310IdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
-      "escrowDriver": "0xe8BacFf5f7d4f6dEa502629363184023966B057f",
+      "activeReputationRegistry": "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
+      "activeIdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
       "escrowDriverV2": "0xBC6b81767e561a82a444E31c508A385b996ee679",
-      "x402ProofDriver": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+      "x402ProofDriver": "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
       "mismatchDetected": false,
       "status": "LIVE_AND_WIRED_ON_4663"
     }
