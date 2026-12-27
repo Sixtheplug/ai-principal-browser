@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const DEFAULT_TTL_SEC = 7 * 24 * 3600; // 7 days
+const SAFE_CID_RE = /^[a-zA-Z0-9_-]{8,128}$/;
 
 function deriveKey(keyHexOrSecret) {
   const raw = String(keyHexOrSecret || "").trim();
@@ -56,20 +57,50 @@ export function decryptAndVerifySnapshot({ bundle, encryptionKey, expectedStateR
 }
 
 export function persistLocalSnapshot(bundle, snapshotDir = path.resolve(process.cwd(), ".apb-data", "snapshots")) {
-  fs.mkdirSync(snapshotDir, { recursive: true });
-  const filePath = path.join(snapshotDir, `${bundle.cid}.json`);
+  const cid = String(bundle?.cid ?? "");
+  if (!SAFE_CID_RE.test(cid) || cid.includes("..") || cid.includes("/") || cid.includes("\\") || cid.includes("\0")) {
+    throw new Error("CONTINUITY_INVALID_CID");
+  }
+  const baseDir = path.resolve(snapshotDir);
+  const filePath = path.resolve(baseDir, `${cid}.json`);
+  if (!filePath.startsWith(baseDir + path.sep)) {
+    throw new Error("CONTINUITY_INVALID_CID");
+  }
+  fs.mkdirSync(baseDir, { recursive: true });
   fs.writeFileSync(filePath, JSON.stringify(bundle, null, 2) + "\n");
   return filePath;
 }
 
-export function evaluateHeartbeatStatus({ anchoredAtSec, ttlSec = DEFAULT_TTL_SEC, nowSec = Math.floor(Date.now() / 1000), renewThresholdBps = 2000 } = {}) {
-  const anchored = Number(anchoredAtSec || 0);
-  const ttl = Number(ttlSec || DEFAULT_TTL_SEC);
-  if (anchored <= 0) return { alive: false, needsAnchor: true, remainingSec: 0, reason: "NEVER_ANCHORED" };
+function strictNonNegFinite(v) {
+  if (typeof v === "number") return Number.isFinite(v) && v >= 0 ? v : null;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.trim());
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  return null;
+}
+
+export function evaluateHeartbeatStatus({
+  anchoredAtSec,
+  ttlSec = DEFAULT_TTL_SEC,
+  nowSec = Math.floor(Date.now() / 1000),
+  renewThresholdBps = 2000,
+} = {}) {
+  const anchored = strictNonNegFinite(anchoredAtSec);
+  const ttl = strictNonNegFinite(ttlSec);
+  const now = strictNonNegFinite(nowSec);
+  const thresholdBps = strictNonNegFinite(renewThresholdBps);
+
+  if (anchored === null || ttl === null || ttl === 0 || now === null || thresholdBps === null || thresholdBps > 10000) {
+    return { alive: false, needsAnchor: true, remainingSec: 0, reason: "INVALID_TIMESTAMP" };
+  }
+  if (anchored === 0) {
+    return { alive: false, needsAnchor: true, remainingSec: 0, reason: "NEVER_ANCHORED" };
+  }
   const expiresAt = anchored + ttl;
-  const remainingSec = Math.max(0, expiresAt - nowSec);
+  const remainingSec = Math.max(0, expiresAt - now);
   const alive = remainingSec > 0;
-  const thresholdSec = Math.floor((ttl * renewThresholdBps) / 10000);
+  const thresholdSec = Math.floor((ttl * thresholdBps) / 10000);
   return {
     alive,
     needsAnchor: remainingSec <= thresholdSec,

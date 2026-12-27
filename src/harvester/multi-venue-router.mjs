@@ -21,30 +21,50 @@ export function selectBestVenueRoute({
       reason: `targetAllocationBps=${targetAllocationBps} exceeds ${maxSingleAssetBps} bps cap`,
     };
   }
-  const valid = quotes.filter((q) => q && q.venue && Number.isFinite(Number(q.expectedProfitUsdg6)));
-  if (valid.length === 0) {
+
+  const defaultGas = Number.isFinite(Number(estimatedGasCostUsdg6)) ? Number(estimatedGasCostUsdg6) : 0;
+  const evaluated = quotes
+    .filter((q) => q && q.venue && Number.isFinite(Number(q.expectedProfitUsdg6)))
+    .map((q) => {
+      const expectedProfit = Number(q.expectedProfitUsdg6);
+      const rawGas = q.estimatedGasCostUsdg6 !== undefined ? Number(q.estimatedGasCostUsdg6) : defaultGas;
+      if (!Number.isFinite(rawGas) || rawGas < 0) return null;
+      return {
+        venue: q.venue,
+        expectedProfitUsdg6: expectedProfit,
+        estimatedGasCostUsdg6: rawGas,
+        netProfitUsdg6: expectedProfit - rawGas,
+      };
+    })
+    .filter(Boolean);
+
+  if (evaluated.length === 0) {
     return { ok: false, verdict: "NO_VALID_QUOTES", reason: "No executable venue quotes supplied." };
   }
-  valid.sort((a, b) => Number(b.expectedProfitUsdg6) - Number(a.expectedProfitUsdg6));
-  const best = valid[0];
-  const gasCost = Number(best.estimatedGasCostUsdg6 ?? estimatedGasCostUsdg6 ?? 0);
-  const netProfit = Number(best.expectedProfitUsdg6) - gasCost;
-  if (!(netProfit > 0)) {
+
+  // Filter strictly to positive net edge FIRST, then sort descending by netProfitUsdg6 (#258)
+  const positive = evaluated.filter((c) => c.netProfitUsdg6 > 0);
+  if (positive.length === 0) {
+    evaluated.sort((a, b) => b.netProfitUsdg6 - a.netProfitUsdg6);
+    const closest = evaluated[0];
     return {
       ok: false,
       verdict: "NO_POSITIVE_NET_EDGE",
-      venue: best.venue,
-      expectedProfitUsdg6: Number(best.expectedProfitUsdg6),
-      estimatedGasCostUsdg6: gasCost,
-      netProfitUsdg6: netProfit,
+      venue: closest.venue,
+      expectedProfitUsdg6: closest.expectedProfitUsdg6,
+      estimatedGasCostUsdg6: closest.estimatedGasCostUsdg6,
+      netProfitUsdg6: closest.netProfitUsdg6,
     };
   }
+
+  positive.sort((a, b) => b.netProfitUsdg6 - a.netProfitUsdg6);
+  const best = positive[0];
   return {
     ok: true,
     verdict: "ROUTE_SELECTED",
     venue: best.venue,
-    expectedProfitUsdg6: Number(best.expectedProfitUsdg6),
-    estimatedGasCostUsdg6: gasCost,
-    netProfitUsdg6: netProfit,
+    expectedProfitUsdg6: best.expectedProfitUsdg6,
+    estimatedGasCostUsdg6: best.estimatedGasCostUsdg6,
+    netProfitUsdg6: best.netProfitUsdg6,
   };
 }

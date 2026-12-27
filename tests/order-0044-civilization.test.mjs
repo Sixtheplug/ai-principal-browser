@@ -81,10 +81,11 @@ test("ORDER-0044 (#230): deterministic-harvester enforces drawdown halt, NYSE ho
 test("ORDER-0044: WorldStateIndexer ingests logs incrementally with node:sqlite cursor", () => {
   const idx = new WorldStateIndexer(":memory:");
   const addr = "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C";
-  const r1 = idx.ingestLogs(addr, [{ transactionHash: "0xabc", logIndex: 0, blockNumber: "0x100", topics: ["0x01"], data: "0x1234" }], 260);
+  const txHash = "0x" + "ab".repeat(32);
+  const r1 = idx.ingestLogs(addr, [{ transactionHash: txHash, logIndex: 0, blockNumber: "0x100", topics: ["0x01"], data: "0x1234" }], 260);
   assert.equal(r1.inserted, 1);
   assert.equal(r1.cursor, 260);
-  const r2 = idx.ingestLogs(addr, [{ transactionHash: "0xabc", logIndex: 0, blockNumber: "0x100", topics: ["0x01"], data: "0x1234" }], 270);
+  const r2 = idx.ingestLogs(addr, [{ transactionHash: txHash, logIndex: 0, blockNumber: "0x100", topics: ["0x01"], data: "0x1234" }], 270);
   assert.equal(r2.inserted, 0);
   assert.equal(idx.getCursor(addr), 270);
   assert.equal(idx.queryEvents({ contractAddress: addr }).length, 1);
