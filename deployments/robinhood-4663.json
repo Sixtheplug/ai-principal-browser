@@ -285,10 +285,10 @@
     "IntelTDXDCAPVerifier": {
       "name": "IntelTDXDCAPVerifier",
       "phase": "v3.2-order-0058-dcap",
-      "address": "0x891876aae06d7a377Edc1902982FE097DF775424",
-      "txHash": "0xf3fc661430ffe9f9af30cc48a90efe57e594b2b5a6584dfcfb55128972410c93",
-      "blockNumber": 147802242,
-      "gasUsed": "740971",
+      "address": "0xaAAafe5479e136098cf4B9971Ff9386ED050D930",
+      "txHash": "0x496a6e50a407bf0cc9eb129ece6b0af23929ed54614967a19f64d2e4ea6dfe1d",
+      "blockNumber": 147810927,
+      "gasUsed": "741215",
       "deployedBytes": 2929,
       "wireTxHash": "0xedafe221d863a2705ebf91dac49c59450ee255f1aca214baf11b542cedf055c7",
       "wireBlockNumber": 146121657,
@@ -841,7 +841,8 @@
     "0xF9DA4Ec070370c5d6c47F0677778A398fF0C2BE7",
     "0xfb51014e11166e082B9BF391FD5028463F6bB793",
     "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2",
-    "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2"
+    "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2",
+    "0x891876aae06d7a377Edc1902982FE097DF775424"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {

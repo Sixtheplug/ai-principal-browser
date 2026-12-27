@@ -29,7 +29,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xe8bacff5f7d4f6dea502629363184023966b057f", // SubAgentEscrowDriver
     "0x250baacc9ea93fe166a00970e87bf05373214378", // MorphoYieldDriver
     "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30", // Stage0StipendVault
-    "0x891876aae06d7a377edc1902982fe097df775424", // IntelTDXDCAPVerifier (view-only)
+    "0xaaaafe5479e136098cf4b9971ff9386ed050d930", // IntelTDXDCAPVerifier (view-only)
     "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c", // StateAnchor (Wave D)
     "0x6c4fcd4c8f0cd0646567154a10296670fff65e22", // ServiceDirectory (Wave D)
     // Pure v3.1.1 active contracts (ORDER-0021)
@@ -174,7 +174,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // Stage0StipendVault
   "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30": new Set(["0xae233add"]), // dripStipend
   // IntelTDXDCAPVerifier (view-only verifier)
-  "0x891876aae06d7a377edc1902982fe097df775424": new Set(),
+  "0xaaaafe5479e136098cf4b9971ff9386ed050d930": new Set(),
   // Wave D StateAnchor & ServiceDirectory
   "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c": new Set(["0xabf7d8f5"]), // anchorState
   "0x6c4fcd4c8f0cd0646567154a10296670fff65e22": new Set(["0x97c979e0", "0xaa8e7402"]), // registerService, setServiceActive
@@ -212,7 +212,7 @@ const NON_WIDENABLE_TARGETS = new Set([
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel v3.1.1 shared template (locked)
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel v3.1.0 shared template (locked)
   "0x7128419b66fbb94c4cea7dc112c348dd160e765e", // PrincipalRiskKernel v3.2.1 shared template (locked — ORDER-0055)
-  "0x891876aae06d7a377edc1902982fe097df775424", // IntelTDXDCAPVerifier (view-only)
+  "0xaaaafe5479e136098cf4b9971ff9386ed050d930", // IntelTDXDCAPVerifier (view-only)
   "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry (read-only governance firewall)
   "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only policy guard)
 ]);
