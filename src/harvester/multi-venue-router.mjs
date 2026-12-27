@@ -36,11 +36,20 @@ export function selectBestVenueRoute({
       reason: "Driver bound to superseded v3.1.0 kernel (0xe82e…a6ad) is refused (#215).",
     };
   }
-  if (Number(targetAllocationBps) > Number(maxSingleAssetBps)) {
+  const parsedMaxBps = parseStrictFiniteNonNeg(maxSingleAssetBps);
+  const parsedTargetBps = parseStrictFiniteNonNeg(targetAllocationBps);
+  if (parsedMaxBps === null || parsedTargetBps === null) {
     return {
       ok: false,
       verdict: "REJECTED_ALLOCATION_CAP",
-      reason: `targetAllocationBps=${targetAllocationBps} exceeds ${maxSingleAssetBps} bps cap`,
+      reason: `Invalid allocation cap parameters (target=${String(targetAllocationBps)}, max=${String(maxSingleAssetBps)})`,
+    };
+  }
+  if (parsedTargetBps > parsedMaxBps) {
+    return {
+      ok: false,
+      verdict: "REJECTED_ALLOCATION_CAP",
+      reason: `targetAllocationBps=${parsedTargetBps} exceeds ${parsedMaxBps} bps cap`,
     };
   }
 
