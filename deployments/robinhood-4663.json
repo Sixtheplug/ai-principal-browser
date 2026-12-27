@@ -284,16 +284,16 @@
     },
     "IntelTDXDCAPVerifier": {
       "name": "IntelTDXDCAPVerifier",
-      "phase": "v3.1-dcap",
-      "address": "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2",
-      "txHash": "0xf38acd2444ea74467212a7964b9bf3643b43e0867a9d3f39545876063416b94f",
-      "blockNumber": 146121634,
-      "gasUsed": "739586",
+      "phase": "v3.2-order-0058-dcap",
+      "address": "0x891876aae06d7a377Edc1902982FE097DF775424",
+      "txHash": "0xf3fc661430ffe9f9af30cc48a90efe57e594b2b5a6584dfcfb55128972410c93",
+      "blockNumber": 147802242,
+      "gasUsed": "740971",
       "deployedBytes": 2929,
       "wireTxHash": "0xedafe221d863a2705ebf91dac49c59450ee255f1aca214baf11b542cedf055c7",
       "wireBlockNumber": 146121657,
       "p256Verifier": "0x0000000000000000000000000000000000000100",
-      "owner": "0xdff1b887181f516e4994464b3397DAf7F730D989",
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
       "originVersion": "v3.1.0"
     },
     "StateAnchor": {
@@ -840,7 +840,8 @@
     "0x86fC371c7437563EE71E59B5AA3b2e46D178042B",
     "0xF9DA4Ec070370c5d6c47F0677778A398fF0C2BE7",
     "0xfb51014e11166e082B9BF391FD5028463F6bB793",
-    "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2"
+    "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2",
+    "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {
