@@ -133,7 +133,7 @@
       "address": "0xBf6ac47AAF0Eb63883911e9d7A3cc14eDca125e8",
       "txHash": "0xf90a4d1608da2cb34f41c869c9a1af4acbf89ed3721f419ceba2159927be2ce1",
       "blockNumber": 147331034,
-      "gasUsed": "1483603",
+      "gasUsed": "1478168",
       "deployedBytes": 6129,
       "originVersion": "v3.1.2",
       "usdg": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
@@ -321,7 +321,7 @@
       "address": "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
       "txHash": "0xead99f76401732e1390971e38ac2850f7a0fb8905f62c263bf34e616b967fb05",
       "blockNumber": 147331141,
-      "gasUsed": "491363",
+      "gasUsed": "488111",
       "deployedBytes": 1994,
       "promotedFrom": "v3.1.1",
       "usdg": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
@@ -707,7 +707,13 @@
     "0xee7df47a0095e992b3b83fbd973af7bce20e69ba",
     "0xf7e12227e8e1021001442fc01944051695c48c74",
     "0xfc20db0c84dea3681409f80198633d5241338923",
-    "0xffec7c3361e0975785616aaa0833b7a3afa0a1b5"
+    "0xffec7c3361e0975785616aaa0833b7a3afa0a1b5",
+    "0xA1259Cf8e2160A84712C3568bC88F12a22893D48",
+    "0x30b65AFB8C97f5C9D769FBE439AdB9B555AD7878",
+    "0x2982Be95Fdd3d76B278065367138DaAF98144D1F",
+    "0x2c8d71676eeC7D1316f7E8b16894bc37FD131Bc8",
+    "0xf45923A05AE82ff2f13D2f22fE4df4F2fa81b427",
+    "0x69Bf5B779D129FAc2D76c981124864Cd9BFa8A41"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {
@@ -722,5 +728,13 @@
       "supersededBy": "0xD00442CB25760F23f832C495412a0e58C204f94c",
       "reason": "Pointed to empty v3.1.1 sidecar ERC8004IdentityRegistry."
     }
+  },
+  "supersededOrder0045Vulnerable": {
+    "PolicyModuleFactory": "0xA1259Cf8e2160A84712C3568bC88F12a22893D48",
+    "PrincipalRiskKernelV32": "0x30b65AFB8C97f5C9D769FBE439AdB9B555AD7878",
+    "EscrowArbitrator": "0x2982Be95Fdd3d76B278065367138DaAF98144D1F",
+    "TaskOrderbook": "0x2c8d71676eeC7D1316f7E8b16894bc37FD131Bc8",
+    "StrategySealRegistry": "0xf45923A05AE82ff2f13D2f22fE4df4F2fa81b427",
+    "AgentReferralRouter": "0x69Bf5B779D129FAc2D76c981124864Cd9BFa8A41"
   }
 }

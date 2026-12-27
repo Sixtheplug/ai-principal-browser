@@ -1,5 +1,27 @@
 const SUPERSEDED_V310_KERNEL = "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad";
 
+function parseStrictFiniteNonNeg(val) {
+  if (typeof val === "number") return Number.isFinite(val) && val >= 0 ? val : null;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  return null;
+}
+
+function parseStrictFinite(val) {
+  if (typeof val === "number") return Number.isFinite(val) ? val : null;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 export function selectBestVenueRoute({
   quotes = [],
   driverKernelAddress = null,
@@ -22,13 +44,16 @@ export function selectBestVenueRoute({
     };
   }
 
-  const defaultGas = Number.isFinite(Number(estimatedGasCostUsdg6)) ? Number(estimatedGasCostUsdg6) : 0;
+  const defaultGas = parseStrictFiniteNonNeg(estimatedGasCostUsdg6);
   const evaluated = quotes
-    .filter((q) => q && q.venue && Number.isFinite(Number(q.expectedProfitUsdg6)))
     .map((q) => {
-      const expectedProfit = Number(q.expectedProfitUsdg6);
-      const rawGas = q.estimatedGasCostUsdg6 !== undefined ? Number(q.estimatedGasCostUsdg6) : defaultGas;
-      if (!Number.isFinite(rawGas) || rawGas < 0) return null;
+      if (!q || typeof q !== "object" || !q.venue) return null;
+      const expectedProfit = parseStrictFinite(q.expectedProfitUsdg6);
+      if (expectedProfit === null) return null;
+      const rawGas = q.estimatedGasCostUsdg6 !== undefined
+        ? parseStrictFiniteNonNeg(q.estimatedGasCostUsdg6)
+        : defaultGas;
+      if (rawGas === null) return null;
       return {
         venue: q.venue,
         expectedProfitUsdg6: expectedProfit,
@@ -42,7 +67,7 @@ export function selectBestVenueRoute({
     return { ok: false, verdict: "NO_VALID_QUOTES", reason: "No executable venue quotes supplied." };
   }
 
-  // Filter strictly to positive net edge FIRST, then sort descending by netProfitUsdg6 (#258)
+  // Filter strictly to positive net edge FIRST, then sort descending by netProfitUsdg6 (#258, #318)
   const positive = evaluated.filter((c) => c.netProfitUsdg6 > 0);
   if (positive.length === 0) {
     evaluated.sort((a, b) => b.netProfitUsdg6 - a.netProfitUsdg6);
