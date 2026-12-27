@@ -87,11 +87,44 @@ function withChainLock(chainId, fn) {
   });
 }
 
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __signerDir = path.dirname(fileURLToPath(import.meta.url));
+const DENYLISTED_TARGETS = (() => {
+  const denied = new Set([
+    "0x9f4f11c5c803380a9a4946e6eaa27f5f92c282d6", // DriverPackageStore v3.1.1 (purged)
+    "0x2a95107d2cc16f9d52f0c6d7ba40eb10a096c069", // X402SettlementProofDriver v3.1.1 (purged)
+    "0xd00442cb25760f23f832c495412a0e58c204f94c", // ERC8004ReputationRegistry v3.1.1 (purged)
+  ]);
+  try {
+    const depPath = path.resolve(__signerDir, "../../deployments/robinhood-4663.json");
+    if (fs.existsSync(depPath)) {
+      const dep = JSON.parse(fs.readFileSync(depPath, "utf8"));
+      for (const list of [
+        dep.revokedOrDeprecatedAddressesDoNotUse,
+        dep.supersededV310 ? Object.values(dep.supersededV310) : [],
+        dep.supersededV311 ? Object.values(dep.supersededV311) : [],
+      ]) {
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+          const a = typeof item === "string" ? item : item?.address;
+          if (typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a)) {
+            denied.add(a.toLowerCase());
+          }
+        }
+      }
+    }
+  } catch {}
+  return denied;
+})();
+
 function getAllowedTargets() {
   const extra = String(process.env.WORKER_ALLOWED_TARGETS || "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
+    .filter((s) => s && !DENYLISTED_TARGETS.has(s));
   if (extra.length === 0) return CANONICAL_ALLOWED_TARGETS;
   return new Set([...CANONICAL_ALLOWED_TARGETS, ...extra]);
 }
@@ -149,6 +182,8 @@ const NON_WIDENABLE_TARGETS = new Set([
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel v3.1.1 shared template (locked)
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel v3.1.0 shared template (locked)
   "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2", // IntelTDXDCAPVerifier (view-only)
+  "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry (read-only governance firewall)
+  "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only policy guard)
 ]);
 
 function getExtraAllowedSelectors() {
