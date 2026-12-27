@@ -2292,7 +2292,7 @@ test("Issues #36-#39 shipped features: atomic budget + DNS SSRF + stateSync loop
 test("ORDER-0005: v3.1.1-hybrid config parity & Glass UI workLoop / stateSync panel", async () => {
   const fs = await import("node:fs");
   const cfg = JSON.parse(fs.readFileSync(new URL("../config/robinhood-4663.json", import.meta.url), "utf8"));
-  assert.equal(cfg.deployments.manifestVersion, "3.1.1");
+  assert.equal(cfg.deployments.manifestVersion, "3.2.0");
   assert.equal(cfg.deployments.externalLiquidityBridgeDriver, "0x941BDD1AA614DA9485E6236F6233232f73058614");
   assert.equal(cfg.deployments.subAgentEscrowDriverV2, "0xBC6b81767e561a82a444E31c508A385b996ee679");
   assert.equal(cfg.deployments.erc8004ReputationRegistry, "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a");
@@ -2390,8 +2390,8 @@ test("ORDER-0007: config/robinhood-4663.json and deployments/robinhood-4663.json
   const cfg = JSON.parse(fs.readFileSync(new URL("../config/robinhood-4663.json", import.meta.url), "utf8"));
   const dep = JSON.parse(fs.readFileSync(new URL("../deployments/robinhood-4663.json", import.meta.url), "utf8"));
   assert.equal(cfg.deployments.manifestVersion, dep.version);
-  assert.equal(dep.version, "3.1.1");
-  assert.equal(Object.keys(dep.contracts).length, 25);
+  assert.equal(dep.version, "3.2.0");
+  assert.equal(Object.keys(dep.contracts).length, 38);
   assert.equal(cfg.deployments.x402SettlementProofDriver, "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7");
   assert.equal(dep.contracts.X402SettlementProofDriver.address, cfg.deployments.x402SettlementProofDriver);
   assert.equal(dep.contracts.ERC8004ReputationRegistry.address, cfg.deployments.erc8004ReputationRegistry);

@@ -31,10 +31,10 @@ function makeMockBundle() {
   ];
   return {
     ok: true,
-    version: "3.1.1",
+    version: "3.2.0",
     chainId: 4663,
     activeContractCount: contracts.length,
-    mcpToolCount: 27,
+    mcpToolCount: 28,
     governorAddress: gov,
     identityRegistryAddress: idReg,
     activeRevokedOverlapCount: 0,
@@ -74,7 +74,7 @@ test("ORDER-0039 (#195): verifyDiscoveryGate passes cleanly when all 25 bytecode
   const res = await verifyDiscoveryGate({ proof: bundle, localManifestPath: MANIFEST_PATH, fetchImpl: makeMockFetch(bundle) });
   assert.equal(res.ok, true);
   assert.deepEqual(res.violations, []);
-  assert.equal(res.checkedContracts, 25);
+  assert.equal(res.checkedContracts, 38);
 });
 
 test("ORDER-0039 (#195): verifyDiscoveryGate fails closed on bytecode drift, governance drift & revoked address leak", async () => {

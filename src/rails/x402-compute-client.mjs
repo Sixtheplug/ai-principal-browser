@@ -1,4 +1,21 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { CANONICAL_USDG_4663, CANONICAL_OS_TREASURY_4663 } from "./x402-merchant.mjs";
+
+const _DIR = path.dirname(fileURLToPath(import.meta.url));
+const _MANIFEST = (() => {
+  try {
+    return JSON.parse(fs.readFileSync(path.resolve(_DIR, "../../deployments/robinhood-4663.json"), "utf8"));
+  } catch {
+    return null;
+  }
+})();
+const _REVOKED_SET = new Set(
+  Array.isArray(_MANIFEST?.revokedOrDeprecatedAddressesDoNotUse)
+    ? _MANIFEST.revokedOrDeprecatedAddressesDoNotUse.map((a) => String(typeof a === "string" ? a : a?.address || "").toLowerCase()).filter(Boolean)
+    : []
+);
 
 export function decodeX402Header(headerValue) {
   if (!headerValue || typeof headerValue !== "string") return null;
@@ -168,7 +185,10 @@ export async function callX402Compute({
 }
 
 export const SERVICE_DIRECTORY_4663 = "0x6C4FCd4C8f0cD0646567154A10296670fff65E22";
-export const REPUTATION_REGISTRY_4663 = "0xD00442CB25760F23f832C495412a0e58C204f94c";
+export const REPUTATION_REGISTRY_4663 =
+  _MANIFEST?.contracts?.ERC8004ReputationRegistry?.address ||
+  _MANIFEST?.readOnlyAudit?.reputationRegistryX402ProofStatus?.activeReputationRegistry ||
+  "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a";
 export const DEFAULT_RPC_4663 = "https://rpc.mainnet.chain.robinhood.com";
 export const DEFAULT_X402_DIRECTORY_URL = "https://www.autonomousprincipal.com/api/x402";
 
@@ -215,6 +235,10 @@ export async function defaultFetchDirectory({
   allowHostedFallback = true,
   limit = 20,
 } = {}) {
+  const normRep = String(reputationAddress || "").trim().toLowerCase();
+  if (_REVOKED_SET.has(normRep)) {
+    throw new Error(`REVOKED_REPUTATION_REGISTRY: refusing denylisted reputation registry ${reputationAddress} (#349)`);
+  }
   const onchainOut = [];
   try {
     const listHex = await rpcEthCall(

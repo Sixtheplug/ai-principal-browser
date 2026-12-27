@@ -60,6 +60,7 @@ const BURN_ADDRESS_LOWER = `0x${"0".repeat(36)}dead`;
 export const DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS = new Set([
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // v3.1.0 PrincipalRiskKernel shared template
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // v3.1.1 sidecar PrincipalRiskKernel shared template
+  "0x7128419b66fbb94c4cea7dc112c348dd160e765e", // v3.2.1 sidecar PrincipalRiskKernel shared template (ORDER-0055)
   "0x7e709eb68c3226cdda18d83b4853a11751f23032", // v3.0.0 revoked PrincipalRiskKernel template
   `0x${"0".repeat(40)}`, // zero address
   BURN_ADDRESS_LOWER, // burn address

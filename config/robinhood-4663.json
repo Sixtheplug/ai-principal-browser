@@ -22,7 +22,7 @@
     "arbGasInfo": "0x000000000000000000000000000000000000006C"
   },
   "deployments": {
-    "manifestVersion": "3.1.1",
+    "manifestVersion": "3.2.0",
     "entryPointV08": "0x4337084D9E255Ff0702461CF8895CE9E3b5Ff108",
     "safe4337ModuleV03": "0x75cf11467937ce3F2f357CE24ffc3DBF8fD5c226",
     "chainlinkDataStreamsVerifier": "0xcE73c8ad08CBDEaCa6078BF0627C8fe0a9a536E7",
