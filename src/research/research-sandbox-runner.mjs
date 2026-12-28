@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { AbiCoder, keccak256 } from "ethers";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CONFIG_PATH = path.resolve(__dirname, "..", "..", "config", "robinhood-4663.json");
@@ -15,7 +16,32 @@ export const MAX_PROMOTIONS_PER_WEEK = 2;
 export const MAX_DAILY_DRAWDOWN_BPS = 300;
 export const MAX_SINGLE_ASSET_BPS = 2000;
 export const DEFAULT_SCORE_EPSILON = 1e-9;
+export const DEFAULT_MIN_MARGIN_BPS = 25;
 export const DEFAULT_MAX_ORACLE_AGE_SEC = 86_400;
+
+/**
+ * Score unit convention for decideKeepDiscardCrash:
+ * - Decimal-ratio scores use 1.0 = 10000 bps. A score is a decimal ratio when
+ *   either value is non-integer, or both absolute values are <= 1.
+ *   Default min margin is 25 bps = 0.0025.
+ * - Basis-point scores are integers where at least one absolute value is > 1.
+ *   Default min margin is 25.
+ * Callers may pass minMarginBps to override the 25 bps default.
+ */
+export function resolveScoreMargin(baselineScore, candidateScore, minMarginBps = DEFAULT_MIN_MARGIN_BPS) {
+  const base = Number(baselineScore);
+  const cand = Number(candidateScore);
+  const marginBps = Number(minMarginBps);
+  const decimalRatio =
+    !Number.isInteger(base) ||
+    !Number.isInteger(cand) ||
+    (Math.abs(base) <= 1 && Math.abs(cand) <= 1);
+  return {
+    unit: decimalRatio ? "decimal_ratio" : "basis_points",
+    minMargin: decimalRatio ? marginBps / 10_000 : marginBps,
+    minMarginBps: marginBps,
+  };
+}
 
 const BYTES32_RE = /^0x[0-9a-fA-F]{64}$/;
 const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -95,18 +121,42 @@ export function createExperimentManifest({
   };
 }
 
-export function commitRevealDigest({ manifest, salt, directionLong = true } = {}) {
+export function computeStrategySealCommitment({ author, asset, directionLong = true, thesisHash, salt } = {}) {
+  if (!ADDR_RE.test(String(author || ""))) fail("INVALID_AUTHOR");
+  if (!ADDR_RE.test(String(asset || ""))) fail("INVALID_ASSET");
+  if (typeof directionLong !== "boolean") fail("INVALID_DIRECTION");
+  if (!BYTES32_RE.test(String(thesisHash || "")) || /^0x0{64}$/i.test(thesisHash)) fail("INVALID_THESIS_HASH");
+  if (!BYTES32_RE.test(String(salt || "")) || /^0x0{64}$/i.test(salt)) fail("INVALID_SALT");
+  const encoded = AbiCoder.defaultAbiCoder().encode(
+    ["address", "address", "bool", "bytes32", "bytes32"],
+    [
+      String(author).toLowerCase(),
+      String(asset).toLowerCase(),
+      directionLong,
+      String(thesisHash).toLowerCase(),
+      String(salt).toLowerCase(),
+    ]
+  );
+  return keccak256(encoded).toLowerCase();
+}
+
+export function commitRevealDigest({ manifest, salt, directionLong = true, thesisHash } = {}) {
   if (!manifest || typeof manifest !== "object") fail("INVALID_MANIFEST");
   if (!BYTES32_RE.test(String(salt || "")) || /^0x0{64}$/i.test(salt)) fail("INVALID_SALT");
-  const thesisHash = sha256Bytes32(manifest);
-  const commitment = sha256Bytes32({
+  const resolvedThesis = thesisHash ? String(thesisHash).toLowerCase() : sha256Bytes32(manifest);
+  const commitment = computeStrategySealCommitment({
     author: manifest.principal,
     asset: manifest.asset,
     directionLong: Boolean(directionLong),
-    thesisHash,
+    thesisHash: resolvedThesis,
     salt: String(salt).toLowerCase(),
   });
-  return { thesisHash, commitment, salt: String(salt).toLowerCase(), directionLong: Boolean(directionLong) };
+  return {
+    thesisHash: resolvedThesis,
+    commitment,
+    salt: String(salt).toLowerCase(),
+    directionLong: Boolean(directionLong),
+  };
 }
 
 export function verifyFrozenScorerHash(expected, actual) {
@@ -179,20 +229,47 @@ export function decideKeepDiscardCrash({
   baselineComplexity,
   candidateComplexity,
   crashed = false,
-  epsilon = DEFAULT_SCORE_EPSILON,
+  minMarginBps = DEFAULT_MIN_MARGIN_BPS,
 } = {}) {
   if (crashed) return { decision: "crash", reason: "EVALUATION_CRASH" };
   const base = Number(baselineScore);
   const cand = Number(candidateScore);
   const baseC = Number(baselineComplexity);
   const candC = Number(candidateComplexity);
-  if (![base, cand, baseC, candC, epsilon].every((n) => Number.isFinite(n))) {
+  const marginBps = Number(minMarginBps);
+  if (![base, cand, baseC, candC, marginBps].every((n) => Number.isFinite(n)) || marginBps < 0) {
     return { decision: "crash", reason: "NON_FINITE_SCORE" };
   }
-  if (cand > base + epsilon) return { decision: "keep", reason: "OOS_IMPROVEMENT" };
-  if (cand < base - epsilon) return { decision: "discard", reason: "OOS_REGRESSION" };
-  if (candC < baseC) return { decision: "keep", reason: "SIMPLICITY_TIEBREAK" };
-  return { decision: "discard", reason: "SIMPLICITY_TIEBREAK" };
+  const { unit, minMargin } = resolveScoreMargin(base, cand, marginBps);
+  const gain = cand - base;
+  const complexityDelta = candC - baseC;
+  // Compare in basis points and round to micro-bps so a decimal 25 bps gain
+  // such as 1.0025 - 1 is not lost to IEEE-754 subtraction.
+  const gainBps = unit === "decimal_ratio" ? gain * 10_000 : gain;
+  const gainKey = Math.round(gainBps * 1e6);
+  const marginKey = Math.round(marginBps * 1e6);
+  // Blood App Spec 6 §3.3: keep only if gain >= minMargin AND
+  // (complexityDelta <= 0 OR gain > 2 * minMargin). Equal scores discard.
+  if (gainKey >= marginKey && (complexityDelta <= 0 || gainKey > 2 * marginKey)) {
+    return {
+      decision: "keep",
+      reason: "MIN_MARGIN_MET",
+      gain,
+      minMargin,
+      minMarginBps: marginBps,
+      unit,
+      complexityDelta,
+    };
+  }
+  return {
+    decision: "discard",
+    reason: gain < minMargin ? "BELOW_MIN_MARGIN" : "COMPLEXITY_REQUIRES_DOUBLE_MARGIN",
+    gain,
+    minMargin,
+    minMarginBps: marginBps,
+    unit,
+    complexityDelta,
+  };
 }
 
 export function enforcePromotionGate({
@@ -250,7 +327,7 @@ export function runResearchExperiment(input = {}) {
     baselineComplexity: input.baselineComplexity,
     candidateComplexity: input.candidateComplexity,
     crashed: Boolean(input.crashed),
-    epsilon: input.epsilon,
+    minMarginBps: input.minMarginBps,
   });
   let promotion = null;
   if (decision.decision === "keep" && input.promote) {

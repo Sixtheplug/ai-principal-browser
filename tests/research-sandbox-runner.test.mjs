@@ -7,6 +7,7 @@ import {
   SANDBOX_SOLVENCY_FLOOR_USDG6,
   createExperimentManifest,
   commitRevealDigest,
+  computeStrategySealCommitment,
   verifyFrozenScorerHash,
   guardSandboxBudget,
   evaluateOosScoreReceipt,
@@ -128,15 +129,31 @@ test("research sandbox rejects fewer than 15 OOS sessions and invalid Chainlink 
   assert.throws(() => evaluateOosScoreReceipt({ sessions: bad, nowSec }), (err) => err.code === "INVALID_CHAINLINK_ROUND");
 });
 
-test("research sandbox keep/discard/crash gate prefers lower complexity on a score tie", () => {
+test("research sandbox keep/discard/crash gate enforces the 25 bps Blood App Spec 6 margin", () => {
   assert.equal(decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1.2, baselineComplexity: 4, candidateComplexity: 5 }).decision, "keep");
   assert.equal(decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 0.8, baselineComplexity: 4, candidateComplexity: 3 }).decision, "discard");
   assert.equal(decideKeepDiscardCrash({ crashed: true, baselineScore: 1, candidateScore: 2, baselineComplexity: 1, candidateComplexity: 1 }).decision, "crash");
-  const simpler = decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1, baselineComplexity: 8, candidateComplexity: 3 });
-  assert.equal(simpler.decision, "keep");
-  assert.equal(simpler.reason, "SIMPLICITY_TIEBREAK");
-  const heavier = decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1, baselineComplexity: 3, candidateComplexity: 8 });
-  assert.equal(heavier.decision, "discard");
+  const equal = decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1, baselineComplexity: 8, candidateComplexity: 3 });
+  assert.equal(equal.decision, "discard");
+  const smallGain = decideKeepDiscardCrash({ baselineScore: 0, candidateScore: 0.001, baselineComplexity: 3, candidateComplexity: 8 });
+  assert.equal(smallGain.decision, "discard");
+  const marginKeep = decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1.0025, baselineComplexity: 8, candidateComplexity: 3 });
+  assert.equal(marginKeep.decision, "keep");
+  const doubleMarginKeep = decideKeepDiscardCrash({ baselineScore: 0, candidateScore: 0.0051, baselineComplexity: 3, candidateComplexity: 8 });
+  assert.equal(doubleMarginKeep.decision, "keep");
+  const exactDouble = decideKeepDiscardCrash({ baselineScore: 0, candidateScore: 0.005, baselineComplexity: 3, candidateComplexity: 8 });
+  assert.equal(exactDouble.decision, "discard");
+});
+
+test("ORDER-0067 #413: commitRevealDigest matches live StrategySealRegistry.computeCommitment", () => {
+  const commitment = computeStrategySealCommitment({
+    author: PRINCIPAL,
+    asset: ASSET,
+    directionLong: true,
+    thesisHash: "0xd9481a669561e506cd1e6a9c9451d661c6aab1d69e54fa8da4c054eef2a1ea7e",
+    salt: SALT,
+  });
+  assert.equal(commitment, "0xf5327eb5851e5ebd55c655b84108d7e6335921d56652d4a65efdd13b14a7fe21");
 });
 
 test("research sandbox rejects a third weekly promotion and any MANDATE-00 risk loosening", () => {
