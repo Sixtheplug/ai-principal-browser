@@ -1,0 +1,268 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_CONFIG_PATH = path.resolve(__dirname, "..", "..", "config", "robinhood-4663.json");
+
+export const MAX_CALL_BUDGET_USDG6 = 500_000;
+export const MAX_DAILY_BUDGET_USDG6 = 25_000_000;
+export const MAX_EXPERIMENTS_PER_DAY = 12;
+export const SANDBOX_SOLVENCY_FLOOR_USDG6 = 5_000_000;
+export const MIN_OOS_SESSIONS = 15;
+export const MAX_PROMOTIONS_PER_WEEK = 2;
+export const MAX_DAILY_DRAWDOWN_BPS = 300;
+export const MAX_SINGLE_ASSET_BPS = 2000;
+export const DEFAULT_SCORE_EPSILON = 1e-9;
+export const DEFAULT_MAX_ORACLE_AGE_SEC = 86_400;
+
+const BYTES32_RE = /^0x[0-9a-fA-F]{64}$/;
+const ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
+
+export class SandboxError extends Error {
+  constructor(code, detail = "") {
+    super(detail ? `${code}: ${detail}` : code);
+    this.name = "SandboxError";
+    this.code = code;
+  }
+}
+
+function fail(code, detail) {
+  throw new SandboxError(code, detail);
+}
+
+function canonicalStringify(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalStringify).join(",")}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalStringify(value[k])}`).join(",")}}`;
+}
+
+export function sha256Bytes32(value) {
+  const payload = typeof value === "string" ? value : canonicalStringify(value);
+  return `0x${crypto.createHash("sha256").update(payload).digest("hex")}`;
+}
+
+export function loadSandboxConfig(configPath = DEFAULT_CONFIG_PATH) {
+  const raw = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  const deployments = raw.deployments || {};
+  const strategySealRegistry = String(deployments.strategySealRegistry || "").trim();
+  const stateAnchor = String(deployments.stateAnchor || "").trim();
+  if (!ADDR_RE.test(strategySealRegistry)) fail("MISSING_STRATEGY_SEAL_REGISTRY");
+  if (!ADDR_RE.test(stateAnchor)) fail("MISSING_STATE_ANCHOR");
+  return {
+    chainId: Number(raw.mainnet?.chainId || 4663),
+    strategySealRegistry,
+    stateAnchor,
+    identityRegistry: deployments.erc8004IdentityRegistry || null,
+    teeAttestationValidator: deployments.teeAttestationValidator || null,
+  };
+}
+
+export function createExperimentManifest({
+  principal,
+  experimentId,
+  hypothesis,
+  parameters = {},
+  frozenScorerHash,
+  asset,
+  createdAtUtc = new Date().toISOString(),
+} = {}) {
+  if (!ADDR_RE.test(String(principal || ""))) fail("INVALID_PRINCIPAL");
+  if (!experimentId || typeof experimentId !== "string") fail("INVALID_EXPERIMENT_ID");
+  if (!hypothesis || typeof hypothesis !== "string") fail("INVALID_HYPOTHESIS");
+  if (!BYTES32_RE.test(String(frozenScorerHash || "")) || /^0x0{64}$/i.test(frozenScorerHash)) {
+    fail("SCORER_HASH_MISMATCH", "frozenScorerHash omitted or zero");
+  }
+  if (asset && !ADDR_RE.test(String(asset))) fail("INVALID_ASSET");
+  const manifest = {
+    schema: "principal.research.manifest.v1",
+    principal: String(principal).toLowerCase(),
+    experimentId,
+    hypothesis,
+    parameters,
+    frozenScorerHash: String(frozenScorerHash).toLowerCase(),
+    asset: asset ? String(asset).toLowerCase() : null,
+    createdAtUtc,
+  };
+  return {
+    manifest,
+    digest: sha256Bytes32(manifest),
+  };
+}
+
+export function commitRevealDigest({ manifest, salt, directionLong = true } = {}) {
+  if (!manifest || typeof manifest !== "object") fail("INVALID_MANIFEST");
+  if (!BYTES32_RE.test(String(salt || "")) || /^0x0{64}$/i.test(salt)) fail("INVALID_SALT");
+  const thesisHash = sha256Bytes32(manifest);
+  const commitment = sha256Bytes32({
+    author: manifest.principal,
+    asset: manifest.asset,
+    directionLong: Boolean(directionLong),
+    thesisHash,
+    salt: String(salt).toLowerCase(),
+  });
+  return { thesisHash, commitment, salt: String(salt).toLowerCase(), directionLong: Boolean(directionLong) };
+}
+
+export function verifyFrozenScorerHash(expected, actual) {
+  if (!BYTES32_RE.test(String(expected || "")) || /^0x0{64}$/i.test(String(expected || ""))) {
+    fail("SCORER_HASH_MISMATCH", "expected frozenScorerHash omitted");
+  }
+  if (!BYTES32_RE.test(String(actual || "")) || String(actual).toLowerCase() !== String(expected).toLowerCase()) {
+    fail("SCORER_HASH_MISMATCH");
+  }
+  return true;
+}
+
+export function guardSandboxBudget({
+  callCostUsdg6,
+  dailySpentUsdg6 = 0,
+  experimentsToday = 0,
+  sandboxBalanceUsdg6,
+} = {}) {
+  const callCost = Number(callCostUsdg6);
+  const dailySpent = Number(dailySpentUsdg6);
+  const experiments = Number(experimentsToday);
+  const balance = Number(sandboxBalanceUsdg6);
+  if (![callCost, dailySpent, experiments, balance].every((n) => Number.isFinite(n) && n >= 0)) {
+    fail("INVALID_BUDGET_INPUT");
+  }
+  if (callCost > MAX_CALL_BUDGET_USDG6) fail("MAX_CALL_BUDGET_EXCEEDED");
+  if (dailySpent + callCost > MAX_DAILY_BUDGET_USDG6) fail("MAX_DAILY_BUDGET_EXCEEDED");
+  if (experiments + 1 > MAX_EXPERIMENTS_PER_DAY) fail("MAX_EXPERIMENTS_PER_DAY_EXCEEDED");
+  if (balance - callCost < SANDBOX_SOLVENCY_FLOOR_USDG6) fail("SANDBOX_SOLVENCY_FLOOR_BREACH");
+  return {
+    ok: true,
+    remainingDailyUsdg6: MAX_DAILY_BUDGET_USDG6 - (dailySpent + callCost),
+    remainingExperiments: MAX_EXPERIMENTS_PER_DAY - (experiments + 1),
+    remainingBalanceUsdg6: balance - callCost,
+  };
+}
+
+export function evaluateOosScoreReceipt({
+  sessions,
+  nowSec = Math.floor(Date.now() / 1000),
+  maxOracleAgeSec = DEFAULT_MAX_ORACLE_AGE_SEC,
+} = {}) {
+  if (!Array.isArray(sessions) || sessions.length < MIN_OOS_SESSIONS) {
+    fail("INSUFFICIENT_OOS_SESSIONS");
+  }
+  const scores = [];
+  for (const session of sessions) {
+    const price = Number(session?.price);
+    const updatedAt = Number(session?.updatedAt);
+    const roundId = Number(session?.roundId);
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(updatedAt) || updatedAt <= 0 || !Number.isFinite(roundId) || roundId <= 0) {
+      fail("INVALID_CHAINLINK_ROUND");
+    }
+    if (updatedAt > nowSec || nowSec - updatedAt > maxOracleAgeSec) fail("INVALID_CHAINLINK_ROUND", "stale");
+    const score = Number(session?.score);
+    if (!Number.isFinite(score)) fail("INVALID_CHAINLINK_ROUND", "non-finite score");
+    scores.push(score);
+  }
+  const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+  return {
+    sessions: sessions.length,
+    meanScore: mean,
+    receiptDigest: sha256Bytes32({ sessions: sessions.length, meanScore: mean, scores }),
+  };
+}
+
+export function decideKeepDiscardCrash({
+  baselineScore,
+  candidateScore,
+  baselineComplexity,
+  candidateComplexity,
+  crashed = false,
+  epsilon = DEFAULT_SCORE_EPSILON,
+} = {}) {
+  if (crashed) return { decision: "crash", reason: "EVALUATION_CRASH" };
+  const base = Number(baselineScore);
+  const cand = Number(candidateScore);
+  const baseC = Number(baselineComplexity);
+  const candC = Number(candidateComplexity);
+  if (![base, cand, baseC, candC, epsilon].every((n) => Number.isFinite(n))) {
+    return { decision: "crash", reason: "NON_FINITE_SCORE" };
+  }
+  if (cand > base + epsilon) return { decision: "keep", reason: "OOS_IMPROVEMENT" };
+  if (cand < base - epsilon) return { decision: "discard", reason: "OOS_REGRESSION" };
+  if (candC < baseC) return { decision: "keep", reason: "SIMPLICITY_TIEBREAK" };
+  return { decision: "discard", reason: "SIMPLICITY_TIEBREAK" };
+}
+
+export function enforcePromotionGate({
+  promotionsInWindow = [],
+  nowMs = Date.now(),
+  currentRisk = { maxDailyDrawdownBps: MAX_DAILY_DRAWDOWN_BPS, maxSingleAssetBps: MAX_SINGLE_ASSET_BPS },
+  proposedRisk = { maxDailyDrawdownBps: MAX_DAILY_DRAWDOWN_BPS, maxSingleAssetBps: MAX_SINGLE_ASSET_BPS },
+} = {}) {
+  const windowStart = nowMs - 7 * 24 * 60 * 60 * 1000;
+  const recent = (promotionsInWindow || []).filter((ts) => Number(ts) >= windowStart && Number(ts) <= nowMs);
+  if (recent.length >= MAX_PROMOTIONS_PER_WEEK) fail("MAX_PROMOTIONS_PER_WEEK");
+  const curDd = Number(currentRisk.maxDailyDrawdownBps);
+  const curAsset = Number(currentRisk.maxSingleAssetBps);
+  const nextDd = Number(proposedRisk.maxDailyDrawdownBps);
+  const nextAsset = Number(proposedRisk.maxSingleAssetBps);
+  if (![curDd, curAsset, nextDd, nextAsset].every((n) => Number.isFinite(n))) fail("INVALID_RISK_BOUNDS");
+  if (nextDd > MAX_DAILY_DRAWDOWN_BPS || nextAsset > MAX_SINGLE_ASSET_BPS || nextDd > curDd || nextAsset > curAsset) {
+    fail("RISK_BOUNDS_LOOSENING_FORBIDDEN");
+  }
+  return { ok: true, promotionsInWindow: recent.length + 1, maxPromotionsPerWeek: MAX_PROMOTIONS_PER_WEEK };
+}
+
+export function buildAnchorDigestPayload({ agentId, digest, codeHash, memoryCid = "research-sandbox", traceCid } = {}) {
+  const id = Number(agentId);
+  if (!Number.isInteger(id) || id < 1) fail("INVALID_AGENT_ID");
+  if (!BYTES32_RE.test(String(digest || "")) || /^0x0{64}$/i.test(digest)) fail("INVALID_DIGEST");
+  const resolvedCode = codeHash || digest;
+  if (!BYTES32_RE.test(String(resolvedCode || "")) || /^0x0{64}$/i.test(resolvedCode)) fail("INVALID_CODE_HASH");
+  const cfg = loadSandboxConfig();
+  return {
+    chainId: cfg.chainId,
+    to: cfg.stateAnchor,
+    method: "StateAnchor.anchorState(uint256,bytes32,bytes32,string,string)",
+    unsignedOnly: true,
+    args: {
+      agentId: id,
+      stateRoot: String(digest).toLowerCase(),
+      codeHash: String(resolvedCode).toLowerCase(),
+      memoryCid: String(memoryCid),
+      traceCid: String(traceCid || digest).toLowerCase(),
+    },
+  };
+}
+
+export function runResearchExperiment(input = {}) {
+  const cfg = loadSandboxConfig(input.configPath);
+  const { manifest, digest } = createExperimentManifest(input);
+  verifyFrozenScorerHash(manifest.frozenScorerHash, input.observedScorerHash || manifest.frozenScorerHash);
+  const budget = guardSandboxBudget(input.budget || {});
+  const commit = commitRevealDigest({ manifest, salt: input.salt, directionLong: input.directionLong !== false });
+  const oos = evaluateOosScoreReceipt({ sessions: input.sessions, nowSec: input.nowSec, maxOracleAgeSec: input.maxOracleAgeSec });
+  const decision = decideKeepDiscardCrash({
+    baselineScore: input.baselineScore,
+    candidateScore: oos.meanScore,
+    baselineComplexity: input.baselineComplexity,
+    candidateComplexity: input.candidateComplexity,
+    crashed: Boolean(input.crashed),
+    epsilon: input.epsilon,
+  });
+  let promotion = null;
+  if (decision.decision === "keep" && input.promote) {
+    promotion = enforcePromotionGate(input.promotion || {});
+  }
+  return {
+    ok: true,
+    registry: cfg.strategySealRegistry,
+    manifest,
+    digest,
+    commit,
+    budget,
+    oos,
+    decision,
+    promotion,
+    anchor: buildAnchorDigestPayload({ agentId: input.agentId || 1, digest }),
+  };
+}

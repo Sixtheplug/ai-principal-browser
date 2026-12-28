@@ -1,0 +1,161 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  MAX_CALL_BUDGET_USDG6,
+  MAX_DAILY_BUDGET_USDG6,
+  MAX_EXPERIMENTS_PER_DAY,
+  SANDBOX_SOLVENCY_FLOOR_USDG6,
+  createExperimentManifest,
+  commitRevealDigest,
+  verifyFrozenScorerHash,
+  guardSandboxBudget,
+  evaluateOosScoreReceipt,
+  decideKeepDiscardCrash,
+  enforcePromotionGate,
+  buildAnchorDigestPayload,
+  loadSandboxConfig,
+  SandboxError,
+} from "../src/research/research-sandbox-runner.mjs";
+
+const PRINCIPAL = "0x5fFD27d236441190a93D7E8435bb21000b56b7be";
+const SCORER = "0x" + "ab".repeat(32);
+const SALT = "0x" + "cd".repeat(32);
+const ASSET = "0xd0601CE157Db5bdC3162BbaC2a2C8aF5320D9EEC";
+
+function sessions(n, nowSec = 1_800_000_000) {
+  return Array.from({ length: n }, (_, i) => ({
+    roundId: i + 1,
+    price: 100 + i,
+    updatedAt: nowSec - 10,
+    score: 1 + i / 100,
+  }));
+}
+
+test("research sandbox loads StrategySealRegistry from config and builds a deterministic manifest digest", () => {
+  const cfg = loadSandboxConfig();
+  assert.equal(cfg.strategySealRegistry.toLowerCase(), "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795");
+  const a = createExperimentManifest({
+    principal: PRINCIPAL,
+    experimentId: "exp-1",
+    hypothesis: "mean reversion",
+    parameters: { lookback: 20 },
+    frozenScorerHash: SCORER,
+    asset: ASSET,
+    createdAtUtc: "2026-12-28T00:00:00.000Z",
+  });
+  const b = createExperimentManifest({
+    principal: PRINCIPAL,
+    experimentId: "exp-1",
+    hypothesis: "mean reversion",
+    parameters: { lookback: 20 },
+    frozenScorerHash: SCORER,
+    asset: ASSET,
+    createdAtUtc: "2026-12-28T00:00:00.000Z",
+  });
+  assert.equal(a.digest, b.digest);
+  const commit = commitRevealDigest({ manifest: a.manifest, salt: SALT, directionLong: true });
+  assert.match(commit.commitment, /^0x[0-9a-f]{64}$/);
+});
+
+test("research sandbox fail-closes every budget cap, daily cap, experiment cap, and solvency floor", () => {
+  assert.equal(
+    guardSandboxBudget({
+      callCostUsdg6: MAX_CALL_BUDGET_USDG6,
+      dailySpentUsdg6: 0,
+      experimentsToday: 0,
+      sandboxBalanceUsdg6: SANDBOX_SOLVENCY_FLOOR_USDG6 + MAX_CALL_BUDGET_USDG6,
+    }).ok,
+    true
+  );
+  assert.throws(
+    () => guardSandboxBudget({ callCostUsdg6: MAX_CALL_BUDGET_USDG6 + 1, sandboxBalanceUsdg6: 50_000_000 }),
+    (err) => err instanceof SandboxError && err.code === "MAX_CALL_BUDGET_EXCEEDED"
+  );
+  assert.throws(
+    () =>
+      guardSandboxBudget({
+        callCostUsdg6: 1,
+        dailySpentUsdg6: MAX_DAILY_BUDGET_USDG6,
+        sandboxBalanceUsdg6: 50_000_000,
+      }),
+    (err) => err.code === "MAX_DAILY_BUDGET_EXCEEDED"
+  );
+  assert.throws(
+    () =>
+      guardSandboxBudget({
+        callCostUsdg6: 1,
+        experimentsToday: MAX_EXPERIMENTS_PER_DAY,
+        sandboxBalanceUsdg6: 50_000_000,
+      }),
+    (err) => err.code === "MAX_EXPERIMENTS_PER_DAY_EXCEEDED"
+  );
+  assert.throws(
+    () =>
+      guardSandboxBudget({
+        callCostUsdg6: 1,
+        sandboxBalanceUsdg6: SANDBOX_SOLVENCY_FLOOR_USDG6,
+      }),
+    (err) => err.code === "SANDBOX_SOLVENCY_FLOOR_BREACH"
+  );
+});
+
+test("research sandbox fail-closes omitted or mismatched frozen scorer hashes", () => {
+  assert.equal(verifyFrozenScorerHash(SCORER, SCORER), true);
+  assert.throws(() => verifyFrozenScorerHash(SCORER, "0x" + "11".repeat(32)), (err) => err.code === "SCORER_HASH_MISMATCH");
+  assert.throws(() => verifyFrozenScorerHash("", SCORER), (err) => err.code === "SCORER_HASH_MISMATCH");
+  assert.throws(
+    () =>
+      createExperimentManifest({
+        principal: PRINCIPAL,
+        experimentId: "exp-2",
+        hypothesis: "x",
+        frozenScorerHash: "",
+      }),
+    (err) => err.code === "SCORER_HASH_MISMATCH"
+  );
+});
+
+test("research sandbox rejects fewer than 15 OOS sessions and invalid Chainlink rounds", () => {
+  const nowSec = 1_800_000_000;
+  assert.equal(evaluateOosScoreReceipt({ sessions: sessions(15, nowSec), nowSec }).sessions, 15);
+  assert.throws(() => evaluateOosScoreReceipt({ sessions: sessions(14, nowSec), nowSec }), (err) => err.code === "INSUFFICIENT_OOS_SESSIONS");
+  const stale = sessions(15, nowSec);
+  stale[0].updatedAt = nowSec - 90_000;
+  assert.throws(() => evaluateOosScoreReceipt({ sessions: stale, nowSec }), (err) => err.code === "INVALID_CHAINLINK_ROUND");
+  const bad = sessions(15, nowSec);
+  bad[1].price = Number.NaN;
+  assert.throws(() => evaluateOosScoreReceipt({ sessions: bad, nowSec }), (err) => err.code === "INVALID_CHAINLINK_ROUND");
+});
+
+test("research sandbox keep/discard/crash gate prefers lower complexity on a score tie", () => {
+  assert.equal(decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1.2, baselineComplexity: 4, candidateComplexity: 5 }).decision, "keep");
+  assert.equal(decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 0.8, baselineComplexity: 4, candidateComplexity: 3 }).decision, "discard");
+  assert.equal(decideKeepDiscardCrash({ crashed: true, baselineScore: 1, candidateScore: 2, baselineComplexity: 1, candidateComplexity: 1 }).decision, "crash");
+  const simpler = decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1, baselineComplexity: 8, candidateComplexity: 3 });
+  assert.equal(simpler.decision, "keep");
+  assert.equal(simpler.reason, "SIMPLICITY_TIEBREAK");
+  const heavier = decideKeepDiscardCrash({ baselineScore: 1, candidateScore: 1, baselineComplexity: 3, candidateComplexity: 8 });
+  assert.equal(heavier.decision, "discard");
+});
+
+test("research sandbox rejects a third weekly promotion and any MANDATE-00 risk loosening", () => {
+  const nowMs = Date.parse("2026-12-28T00:00:00.000Z");
+  assert.equal(enforcePromotionGate({ promotionsInWindow: [nowMs - 1000], nowMs }).ok, true);
+  assert.throws(
+    () => enforcePromotionGate({ promotionsInWindow: [nowMs - 1000, nowMs - 2000], nowMs }),
+    (err) => err.code === "MAX_PROMOTIONS_PER_WEEK"
+  );
+  assert.throws(
+    () =>
+      enforcePromotionGate({
+        promotionsInWindow: [],
+        nowMs,
+        currentRisk: { maxDailyDrawdownBps: 300, maxSingleAssetBps: 2000 },
+        proposedRisk: { maxDailyDrawdownBps: 301, maxSingleAssetBps: 2000 },
+      }),
+    (err) => err.code === "RISK_BOUNDS_LOOSENING_FORBIDDEN"
+  );
+  const payload = buildAnchorDigestPayload({ agentId: 1, digest: SCORER });
+  assert.equal(payload.to.toLowerCase(), "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c");
+  assert.equal(payload.unsignedOnly, true);
+});

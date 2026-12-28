@@ -136,3 +136,61 @@ export class WorldStateIndexer {
     this.db.close();
   }
 }
+
+const REVENUE_KINDS = new Set(["x402", "escrow", "pnl"]);
+const COST_KINDS = new Set(["inference", "data", "gas"]);
+
+function asUsdg6(value, label) {
+  return parseNonNegInt(value, label);
+}
+
+export function computeUnitMarginMetrics(receipts = []) {
+  if (!Array.isArray(receipts)) throw new Error("INVALID_RECEIPTS");
+  let grossRevenueUsdg6 = 0;
+  let totalCostUsdg6 = 0;
+  for (const receipt of receipts) {
+    if (!receipt || typeof receipt !== "object") throw new Error("INVALID_RECEIPT");
+    if (receipt.signed !== true) throw new Error("UNSIGNED_RECEIPT");
+    const kind = String(receipt.kind || "").trim().toLowerCase();
+    const amount = asUsdg6(receipt.amountUsdg6, "AMOUNT_USDG6");
+    if (REVENUE_KINDS.has(kind)) grossRevenueUsdg6 += amount;
+    else if (COST_KINDS.has(kind)) totalCostUsdg6 += amount;
+    else throw new Error("UNKNOWN_RECEIPT_KIND");
+  }
+  const netUnitMarginUsdg6 = grossRevenueUsdg6 - totalCostUsdg6;
+  const marginBps = grossRevenueUsdg6 === 0 ? 0 : Math.trunc((netUnitMarginUsdg6 * 10_000) / grossRevenueUsdg6);
+  return {
+    grossRevenueUsdg6,
+    totalCostUsdg6,
+    netUnitMarginUsdg6,
+    marginBps,
+  };
+}
+
+export function computeBalanceOfTrade({ transfers = [], registeredPrincipals = [] } = {}) {
+  if (!Array.isArray(transfers) || !Array.isArray(registeredPrincipals)) {
+    throw new Error("INVALID_BALANCE_OF_TRADE_INPUT");
+  }
+  const principals = new Set(registeredPrincipals.map((a) => String(a || "").trim().toLowerCase()).filter((a) => ADDR_RE.test(a)));
+  let externalInflowUsdg6 = 0;
+  let externalOutflowUsdg6 = 0;
+  let washCirculationUsdg6 = 0;
+  for (const transfer of transfers) {
+    if (!transfer || typeof transfer !== "object") throw new Error("INVALID_TRANSFER");
+    const from = String(transfer.from || "").trim().toLowerCase();
+    const to = String(transfer.to || "").trim().toLowerCase();
+    if (!ADDR_RE.test(from) || !ADDR_RE.test(to)) throw new Error("INVALID_TRANSFER_ADDRESS");
+    const amount = asUsdg6(transfer.amountUsdg6, "AMOUNT_USDG6");
+    const fromInternal = principals.has(from);
+    const toInternal = principals.has(to);
+    if (fromInternal && toInternal) washCirculationUsdg6 += amount;
+    else if (!fromInternal && toInternal) externalInflowUsdg6 += amount;
+    else if (fromInternal && !toInternal) externalOutflowUsdg6 += amount;
+  }
+  return {
+    externalInflowUsdg6,
+    externalOutflowUsdg6,
+    washCirculationUsdg6,
+    civilizationGdpUsdg6: externalInflowUsdg6 - externalOutflowUsdg6,
+  };
+}
