@@ -146,12 +146,13 @@
     "PrincipalCreditBus": {
       "name": "PrincipalCreditBus",
       "phase": "wave-d-v3.1.1",
-      "address": "0xf470f70384CD509b987EECe71131B04117c4C1e4",
-      "txHash": "0x357b32d7314895584c8551f339385d4df9c054604dc93eaea66de1c979ef2464",
-      "blockNumber": 146946919,
-      "gasUsed": "2514501",
-      "deployedBytes": 11084,
-      "originVersion": "v3.1.1"
+      "address": "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
+      "txHash": "0xb1fccca320742d5cf321e07e26860294b11f99730c7bfb60f6da4942fcb192d4",
+      "blockNumber": 148485657,
+      "gasUsed": "2516675",
+      "deployedBytes": 11086,
+      "originVersion": "v3.2-order-0064",
+      "note": "ORACLE_HEARTBEAT_SEC=86400"
     },
     "PrincipalOSBondingCurve": {
       "name": "PrincipalOSBondingCurve",
@@ -201,12 +202,13 @@
     "PrincipalBrowserPolicyModule": {
       "name": "PrincipalBrowserPolicyModule",
       "phase": "v3.1-policy",
-      "address": "0xC4c2eD59D438332d5B08195C791bbf4775Cd9AF9",
-      "txHash": "0xffbb9f726d699d5cb966715f59a149a6f341081be1051f1dcffcf262f8b6cd36",
-      "blockNumber": 145769123,
-      "gasUsed": "1324936",
-      "deployedBytes": 5009,
-      "originVersion": "v3.1.0"
+      "address": "0x847fc435f289648fd2E708c89A73aFdf533D52e4",
+      "txHash": "0x06564d07bdbc85a200b2293b717ae7b552e7021de904e00aca8d3790af1b0c3e",
+      "blockNumber": 148485868,
+      "gasUsed": "1319470",
+      "deployedBytes": 5017,
+      "originVersion": "v3.2-order-0064",
+      "note": "patched oraclePaused try/catch (#398); 12/12 Chainlink stock feeds wired"
     },
     "UniswapStockSwapDriver": {
       "name": "UniswapStockSwapDriver",
@@ -410,12 +412,13 @@
     },
     "UniswapStockSwapDriverV32": {
       "contract": "UniswapStockSwapDriver",
-      "address": "0x53bdB39f117B1759767BdaD98b47dAA45e2b5029",
-      "txHash": "0xbebf2f9e5ab127fed102e6efba96d18167b4d92671f3360fec7fa43cb1cf0dad",
-      "blockNumber": 147363505,
-      "gasUsed": "1961702",
+      "address": "0x79f0A793Bb0F82E7e49b67e76B1d07Bbb34a1557",
+      "txHash": "0x34986a3d98bf10c8fbc3ed4f57262bc9e3b904a22a3aedc51c6c7a1aa7946730",
+      "blockNumber": 148485704,
+      "gasUsed": "1962706",
       "status": 1,
-      "deployedBytes": 8648
+      "deployedBytes": 8648,
+      "note": "oracleHeartbeatSec=86400, maxAllocationBps=2000, SwapRouter02 approved, NotarizedRegistry approved"
     },
     "LighterHedgeDriverV32": {
       "contract": "LighterHedgeDriver",
@@ -842,7 +845,10 @@
     "0xfb51014e11166e082B9BF391FD5028463F6bB793",
     "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2",
     "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2",
-    "0x891876aae06d7a377Edc1902982FE097DF775424"
+    "0x891876aae06d7a377Edc1902982FE097DF775424",
+    "0xf470f70384CD509b987EECe71131B04117c4C1e4",
+    "0x53bdB39f117B1759767BdaD98b47dAA45e2b5029",
+    "0xC4c2eD59D438332d5B08195C791bbf4775Cd9AF9"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {

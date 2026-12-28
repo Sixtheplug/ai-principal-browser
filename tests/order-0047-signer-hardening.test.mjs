@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.resolve(__dirname, "../src/signer/signer-worker.mjs");
 
 const NOTARIZED = "0xe3Ed39b0dFc8f9957881E5C2F60e427B4a7271fe";
-const POLICY_MOD = "0xC4c2eD59D438332d5B08195C791bbf4775Cd9AF9";
+const POLICY_MOD = "0x847fc435f289648fd2E708c89A73aFdf533D52e4";
 const PURGED_DPS = "0x9f4F11C5c803380A9a4946E6eaA27F5f92c282D6";
 const PURGED_X402 = "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069";
 const PURGED_REP = "0xD00442CB25760F23f832C495412a0e58C204f94c";

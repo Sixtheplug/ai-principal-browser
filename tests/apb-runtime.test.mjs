@@ -2847,11 +2847,11 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
     "0xf5cf34dee6555606d33133859dd21508fcee016b",
     "0xBf6ac47AAF0Eb63883911e9d7A3cc14eDca125e8",
-    "0xf470f70384CD509b987EECe71131B04117c4C1e4",
+    "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
     "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39",
-    "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9",
+    "0x847fc435f289648fd2e708c89a73afdf533d52e4",
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50",
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1",
     "0xe8bacff5f7d4f6dea502629363184023966b057f",
@@ -3686,6 +3686,85 @@ test("ORDER-0036 (#180): denylist has >= 68 unique canonical revoked/deprecated 
       () => new PrincipalMerchantRail({ principalAddress: validPrincipal, osTreasuryAddress: addr, allowNonCanonicalTreasury: true }),
       /MERCHANT_TREASURY_INVALID/
     );
+  }
+});
+
+test("ORDER-0064: signer-worker purges 3 superseded Track B targets and fail-closes unknown selectors on the 3 replacements", async () => {
+  const { fork } = await import("node:child_process");
+  const fs = await import("node:fs");
+  const workerPath = new URL("../src/signer/signer-worker.mjs", import.meta.url).pathname;
+  const workerSrc = fs.readFileSync(workerPath, "utf8");
+  const purged = [
+    "0xf470f70384cd509b987eece71131b04117c4c1e4",
+    "0x53bdb39f117b1759767bdad98b47daa45e2b5029",
+    "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9",
+  ];
+  const replacements = [
+    { to: "0x2e69645c6f871d2e5c306fb76523f2fd4a46e52e", okSel: "0xc4a390c7" },
+    { to: "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557", okSel: "0xd24147bf" },
+    { to: "0x847fc435f289648fd2e708c89a73afdf533d52e4", okSel: null },
+  ];
+  for (const addr of purged) {
+    assert.equal(workerSrc.toLowerCase().includes(addr), false, `purged ${addr} must leave signer-worker.mjs`);
+  }
+  for (const row of replacements) {
+    assert.equal(workerSrc.toLowerCase().includes(row.to), true, `missing replacement ${row.to}`);
+  }
+
+  const child = fork(workerPath, [], {
+    env: {
+      ...process.env,
+      AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+      WORKER_ALLOWED_TARGETS: "",
+      WORKER_ALLOWED_SELECTORS: "",
+    },
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let seq = 0;
+  const send = (msg) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => reject(new Error("SIGNER_TIMEOUT")), 4000);
+      const onMsg = (resp) => {
+        if (resp?.id !== id) return;
+        clearTimeout(timer);
+        child.off("message", onMsg);
+        resolve(resp);
+      };
+      child.on("message", onMsg);
+      child.send({ ...msg, id });
+    });
+
+  try {
+    const pad = "00".repeat(32);
+    for (const to of purged) {
+      const res = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to, data: "0xc4a390c7" + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+      });
+      assert.equal(res.ok, false, `Expected purged target block on ${to}`);
+      assert.match(String(res.error || ""), /WORKER_POLICY_DENIED/, `Wrong error on purged ${to}: ${res.error}`);
+    }
+    for (const row of replacements) {
+      const denied = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to: row.to, data: "0xdeadbeef" + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+      });
+      assert.equal(denied.ok, false, `Expected 0xdeadbeef block on ${row.to}`);
+      assert.match(String(denied.error || ""), /WORKER_POLICY_SELECTOR_DENIED/, `Wrong error on ${row.to}: ${denied.error}`);
+      if (row.okSel) {
+        const ok = await send({
+          type: "sign_and_send",
+          broadcast: false,
+          tx: { to: row.to, data: row.okSel + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+        });
+        assert.equal(ok.ok, true, `Expected canonical allow on ${row.to}, got ${ok.error}`);
+      }
+    }
+  } finally {
+    child.kill("SIGTERM");
   }
 });
 

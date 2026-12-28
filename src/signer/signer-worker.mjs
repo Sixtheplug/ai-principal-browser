@@ -22,8 +22,8 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x18a0a42e554877602606c981f466e72919f1b072", // OSTreasuryRouter
     "0x609e2ddae15415b2204fa790f8120a36b012ba39", // ERC8004ValidationRegistry
     "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8", // DriverPackageStore (v3.1.2)
-    "0xf470f70384cd509b987eece71131b04117c4c1e4", // PrincipalCreditBus
-    "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only)
+    "0x2e69645c6f871d2e5c306fb76523f2fd4a46e52e", // PrincipalCreditBus (ORDER-0064)
+    "0x847fc435f289648fd2e708c89a73afdf533d52e4", // PrincipalBrowserPolicyModule (ORDER-0064, view-only)
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1", // LighterHedgeDriver
     "0xe8bacff5f7d4f6dea502629363184023966b057f", // SubAgentEscrowDriver
@@ -55,7 +55,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795", // StrategySealRegistry (ORDER-0047)
     "0x88a818196d46ca24fa942317953899d9daf97e04", // PrincipalAccountFactoryV32 (ORDER-0045)
     "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d", // MorphoYieldDriverV32 (ORDER-0045)
-    "0x53bdb39f117b1759767bdad98b47daa45e2b5029", // UniswapStockSwapDriverV32 (ORDER-0045)
+    "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557", // UniswapStockSwapDriverV32 (ORDER-0064)
     "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4", // LighterHedgeDriverV32 (ORDER-0045)
     "0xd6726472d0bdace615393643d307ff1892dc2274", // SwarmFactory (ORDER-0045)
     "0x0406491dacd7f931f2e9796f37b9b83431b559c6", // AgoraFeed (ORDER-0045)
@@ -160,9 +160,9 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // DriverPackageStore (v3.1.2)
   "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8": new Set(["0x6ede85a1", "0x900e92c4"]), // submitPackage, claimRoyalty
   // PrincipalCreditBus
-  "0xf470f70384cd509b987eece71131b04117c4c1e4": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
+  "0x2e69645c6f871d2e5c306fb76523f2fd4a46e52e": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
   // PrincipalBrowserPolicyModule (view-only policy guard)
-  "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9": new Set(),
+  "0x847fc435f289648fd2e708c89a73afdf533d52e4": new Set(),
   // UniswapStockSwapDriver
   "0x575a867c2c91274de650a21ed1d287da7dc2fb50": new Set(["0xd24147bf", "0x94a005df"]), // buyStockToken, sellStockToken
   // LighterHedgeDriver
@@ -201,7 +201,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795": new Set(["0xd2fe8e31", "0x3579062b"]), // StrategySealRegistry: commitStrategy, revealStrategy
   "0x88a818196d46ca24fa942317953899d9daf97e04": new Set(["0x08b1bb13", "0x79e14803", "0xc36df058"]), // PrincipalAccountFactoryV32: spawnPrincipal, bindKernel, approveChildSpawn
   "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d": new Set(["0x93bd21da", "0xdbacf68a", "0xab31978f"]), // MorphoYieldDriverV32: depositUsdg, withdrawUsdg, withdrawYield
-  "0x53bdb39f117b1759767bdad98b47daa45e2b5029": new Set(["0xd24147bf", "0x94a005df"]), // UniswapStockSwapDriverV32: buyStockToken, sellStockToken
+  "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557": new Set(["0xd24147bf", "0x94a005df"]), // UniswapStockSwapDriverV32: buyStockToken, sellStockToken
   "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4": new Set(["0x05aa60c8"]), // LighterHedgeDriverV32: depositMarginUsdg
   "0xd6726472d0bdace615393643d307ff1892dc2274": new Set(["0xf4500675"]), // SwarmFactory: createSwarm
   "0x0406491dacd7f931f2e9796f37b9b83431b559c6": new Set(["0xce8bcd19"]), // AgoraFeed: publish
@@ -214,7 +214,7 @@ const NON_WIDENABLE_TARGETS = new Set([
   "0x7128419b66fbb94c4cea7dc112c348dd160e765e", // PrincipalRiskKernel v3.2.1 shared template (locked — ORDER-0055)
   "0xaaaafe5479e136098cf4b9971ff9386ed050d930", // IntelTDXDCAPVerifier (view-only)
   "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry (read-only governance firewall)
-  "0xc4c2ed59d438332d5b08195c791bbf4775cd9af9", // PrincipalBrowserPolicyModule (view-only policy guard)
+  "0x847fc435f289648fd2e708c89a73afdf533d52e4", // PrincipalBrowserPolicyModule (ORDER-0064, view-only policy guard)
 ]);
 
 function getExtraAllowedSelectors() {
