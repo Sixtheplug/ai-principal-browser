@@ -8,6 +8,9 @@ import {
   createExperimentManifest,
   commitRevealDigest,
   computeStrategySealCommitment,
+  computeResearchSandboxCommitment,
+  CANONICAL_FROZEN_SCORER_HASH,
+  runResearchExperiment,
   verifyFrozenScorerHash,
   guardSandboxBudget,
   evaluateOosScoreReceipt,
@@ -55,7 +58,7 @@ test("research sandbox loads StrategySealRegistry from config and builds a deter
     createdAtUtc: "2026-12-28T00:00:00.000Z",
   });
   assert.equal(a.digest, b.digest);
-  const commit = commitRevealDigest({ manifest: a.manifest, salt: SALT, directionLong: true });
+  const commit = commitRevealDigest({ manifest: a.manifest, salt: SALT });
   assert.match(commit.commitment, /^0x[0-9a-f]{64}$/);
 });
 
@@ -145,15 +148,64 @@ test("research sandbox keep/discard/crash gate enforces the 25 bps Blood App Spe
   assert.equal(exactDouble.decision, "discard");
 });
 
-test("ORDER-0067 #413: commitRevealDigest matches live StrategySealRegistry.computeCommitment", () => {
+const VECTOR_DIGEST = "0xd9481a669561e506cd1e6a9c9451d661c6aab1d69e54fa8da4c054eef2a1ea7e";
+const SANDBOX_COMMITMENT = "0x6af03cb89f87b1df9b1592fda30fbac1975886edf74e77c21a44b986fbcdb1d2";
+const SEAL_COMMITMENT = "0xf5327eb5851e5ebd55c655b84108d7e6335921d56652d4a65efdd13b14a7fe21";
+
+test("ORDER-0068 #418: commitRevealDigest and runResearchExperiment match live ResearchSandboxRegistry.computeCommitment", () => {
+  assert.equal(CANONICAL_FROZEN_SCORER_HASH, "0xb9770b748f44a9c8c8132043d46fefd0d1c7baa5b0485b010ac99518cdbc23ee");
+  const experiment = {
+    principal: PRINCIPAL,
+    experimentId: "order-0068",
+    hypothesis: "commitment parity",
+    parameters: { lookback: 20 },
+    frozenScorerHash: CANONICAL_FROZEN_SCORER_HASH,
+    asset: ASSET,
+    createdAtUtc: "2026-12-28T00:00:00.000Z",
+  };
+  const { manifest, digest } = createExperimentManifest(experiment);
+  const commit = commitRevealDigest({ manifest, salt: SALT, manifestDigest: VECTOR_DIGEST });
+  assert.equal(commit.commitment, SANDBOX_COMMITMENT);
+  assert.equal(commit.manifestDigest, VECTOR_DIGEST);
+  assert.equal(commit.frozenScorerHash, CANONICAL_FROZEN_SCORER_HASH);
+  assert.equal(commitRevealDigest({ manifest, salt: SALT, thesisHash: VECTOR_DIGEST }).commitment, SANDBOX_COMMITMENT);
+  assert.equal(
+    commitRevealDigest({ manifest, salt: SALT }).commitment,
+    computeResearchSandboxCommitment({ author: PRINCIPAL, asset: ASSET, manifestDigest: digest, salt: SALT })
+  );
+  const overridden = commitRevealDigest({ manifest, salt: SALT, manifestDigest: VECTOR_DIGEST, frozenScorerHash: SCORER });
+  assert.equal(overridden.frozenScorerHash, SCORER);
+  assert.notEqual(overridden.commitment, SANDBOX_COMMITMENT);
+
+  const nowSec = 1_800_000_000;
+  const result = runResearchExperiment({
+    ...experiment,
+    salt: SALT,
+    manifestDigest: VECTOR_DIGEST,
+    directionLong: true,
+    budget: { callCostUsdg6: 100_000, sandboxBalanceUsdg6: 10_000_000 },
+    sessions: sessions(15, nowSec),
+    nowSec,
+    baselineScore: 1,
+    baselineComplexity: 4,
+    candidateComplexity: 4,
+  });
+  assert.equal(result.registry, loadSandboxConfig().researchSandboxRegistry);
+  assert.equal(result.registry.toLowerCase(), "0xcd614c48b687128f8ec18d64954b21bca445a906");
+  assert.equal(result.commit.commitment, commit.commitment);
+  assert.equal(result.commit.commitment, SANDBOX_COMMITMENT);
+});
+
+test("ORDER-0068: computeStrategySealCommitment still matches live StrategySealRegistry.computeCommitment", () => {
   const commitment = computeStrategySealCommitment({
     author: PRINCIPAL,
     asset: ASSET,
     directionLong: true,
-    thesisHash: "0xd9481a669561e506cd1e6a9c9451d661c6aab1d69e54fa8da4c054eef2a1ea7e",
+    thesisHash: VECTOR_DIGEST,
     salt: SALT,
   });
-  assert.equal(commitment, "0xf5327eb5851e5ebd55c655b84108d7e6335921d56652d4a65efdd13b14a7fe21");
+  assert.equal(commitment, SEAL_COMMITMENT);
+  assert.notEqual(commitment, SANDBOX_COMMITMENT);
 });
 
 test("research sandbox rejects a third weekly promotion and any MANDATE-00 risk loosening", () => {

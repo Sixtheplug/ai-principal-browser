@@ -121,6 +121,7 @@ export function createExperimentManifest({
   };
 }
 
+// StrategySealRegistry.computeCommitment only: keccak256(abi.encode(author, asset, directionLong, thesisHash, salt))
 export function computeStrategySealCommitment({ author, asset, directionLong = true, thesisHash, salt } = {}) {
   if (!ADDR_RE.test(String(author || ""))) fail("INVALID_AUTHOR");
   if (!ADDR_RE.test(String(asset || ""))) fail("INVALID_ASSET");
@@ -140,22 +141,56 @@ export function computeStrategySealCommitment({ author, asset, directionLong = t
   return keccak256(encoded).toLowerCase();
 }
 
-export function commitRevealDigest({ manifest, salt, directionLong = true, thesisHash } = {}) {
+// Canonical live ResearchSandboxRegistry.frozenScorerHash() at 0xCD614c48b687128F8eC18d64954B21bCa445a906.
+export const CANONICAL_FROZEN_SCORER_HASH = "0xb9770b748f44a9c8c8132043d46fefd0d1c7baa5b0485b010ac99518cdbc23ee";
+
+// ResearchSandboxRegistry.computeCommitment: keccak256(abi.encode(author, asset, manifestDigest, salt, frozenScorerHash))
+export function computeResearchSandboxCommitment({
+  author,
+  asset,
+  manifestDigest,
+  salt,
+  frozenScorerHash = CANONICAL_FROZEN_SCORER_HASH,
+} = {}) {
+  if (!ADDR_RE.test(String(author || ""))) fail("INVALID_AUTHOR");
+  if (!ADDR_RE.test(String(asset || ""))) fail("INVALID_ASSET");
+  if (!BYTES32_RE.test(String(manifestDigest || "")) || /^0x0{64}$/i.test(manifestDigest)) fail("INVALID_MANIFEST_DIGEST");
+  if (!BYTES32_RE.test(String(salt || "")) || /^0x0{64}$/i.test(salt)) fail("INVALID_SALT");
+  if (!BYTES32_RE.test(String(frozenScorerHash || "")) || /^0x0{64}$/i.test(frozenScorerHash)) fail("SCORER_HASH_MISMATCH");
+  const encoded = AbiCoder.defaultAbiCoder().encode(
+    ["address", "address", "bytes32", "bytes32", "bytes32"],
+    [author, asset, manifestDigest, salt, frozenScorerHash].map((v) => String(v).toLowerCase())
+  );
+  return keccak256(encoded).toLowerCase();
+}
+
+export function commitRevealDigest({
+  manifest,
+  salt,
+  manifestDigest,
+  thesisHash,
+  frozenScorerHash = CANONICAL_FROZEN_SCORER_HASH,
+} = {}) {
   if (!manifest || typeof manifest !== "object") fail("INVALID_MANIFEST");
   if (!BYTES32_RE.test(String(salt || "")) || /^0x0{64}$/i.test(salt)) fail("INVALID_SALT");
-  const resolvedThesis = thesisHash ? String(thesisHash).toLowerCase() : sha256Bytes32(manifest);
-  const commitment = computeStrategySealCommitment({
+  if (manifestDigest && thesisHash && String(manifestDigest).toLowerCase() !== String(thesisHash).toLowerCase()) {
+    fail("INVALID_MANIFEST_DIGEST", "manifestDigest and thesisHash differ");
+  }
+  const explicitDigest = manifestDigest || thesisHash;
+  const resolvedDigest = explicitDigest ? String(explicitDigest).toLowerCase() : sha256Bytes32(manifest);
+  const commitment = computeResearchSandboxCommitment({
     author: manifest.principal,
     asset: manifest.asset,
-    directionLong: Boolean(directionLong),
-    thesisHash: resolvedThesis,
-    salt: String(salt).toLowerCase(),
+    manifestDigest: resolvedDigest,
+    salt,
+    frozenScorerHash,
   });
   return {
-    thesisHash: resolvedThesis,
+    manifestDigest: resolvedDigest,
+    thesisHash: resolvedDigest,
     commitment,
     salt: String(salt).toLowerCase(),
-    directionLong: Boolean(directionLong),
+    frozenScorerHash: String(frozenScorerHash).toLowerCase(),
   };
 }
 
@@ -319,7 +354,13 @@ export function runResearchExperiment(input = {}) {
   const { manifest, digest } = createExperimentManifest(input);
   verifyFrozenScorerHash(manifest.frozenScorerHash, input.observedScorerHash || manifest.frozenScorerHash);
   const budget = guardSandboxBudget(input.budget || {});
-  const commit = commitRevealDigest({ manifest, salt: input.salt, directionLong: input.directionLong !== false });
+  const commit = commitRevealDigest({
+    manifest,
+    salt: input.salt,
+    manifestDigest: input.manifestDigest,
+    thesisHash: input.thesisHash,
+    frozenScorerHash: input.commitmentScorerHash ?? CANONICAL_FROZEN_SCORER_HASH,
+  });
   const oos = evaluateOosScoreReceipt({ sessions: input.sessions, nowSec: input.nowSec, maxOracleAgeSec: input.maxOracleAgeSec });
   const decision = decideKeepDiscardCrash({
     baselineScore: input.baselineScore,
