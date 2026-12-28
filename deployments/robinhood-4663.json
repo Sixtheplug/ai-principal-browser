@@ -458,12 +458,12 @@
     },
     "ResearchSandboxRegistry": {
       "contract": "ResearchSandboxRegistry",
-      "address": "0xCD614c48b687128F8eC18d64954B21bCa445a906",
-      "txHash": "0x59cc32c02eeb8f0ecbc89f2b458a22d484cc889afc6ea19684aea0dbc57763e9",
-      "blockNumber": 148560869,
-      "gasUsed": "1903046",
+      "address": "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E",
+      "txHash": "0x4600f9122e7a3e3849ea8d363d93de69c6c13904012fdb429c5abb7fb24d4068",
+      "blockNumber": 148656765,
+      "gasUsed": "1675005",
       "status": 1,
-      "deployedBytes": 7381
+      "deployedBytes": 7321
     }
   },
   "supersededV310": {
@@ -857,7 +857,8 @@
     "0x891876aae06d7a377Edc1902982FE097DF775424",
     "0xf470f70384CD509b987EECe71131B04117c4C1e4",
     "0x53bdB39f117B1759767BdaD98b47dAA45e2b5029",
-    "0xC4c2eD59D438332d5B08195C791bbf4775Cd9AF9"
+    "0xC4c2eD59D438332d5B08195C791bbf4775Cd9AF9",
+    "0xCD614c48b687128F8eC18d64954B21bCa445a906"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {

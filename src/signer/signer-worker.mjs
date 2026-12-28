@@ -60,7 +60,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xd6726472d0bdace615393643d307ff1892dc2274", // SwarmFactory (ORDER-0045)
     "0x0406491dacd7f931f2e9796f37b9b83431b559c6", // AgoraFeed (ORDER-0045)
     "0xe594406e9445aacf78d910b1be19700d3ba76861", // ComputeStream (ORDER-0045)
-    "0xcd614c48b687128f8ec18d64954b21bca445a906", // ResearchSandboxRegistry (ORDER-0066)
+    "0xb9b03f7ce485640d78185d57101a6be8a37a8a3e", // ResearchSandboxRegistry (ORDER-0069)
   ].map((a) => a.toLowerCase())
 );
 
@@ -207,7 +207,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xd6726472d0bdace615393643d307ff1892dc2274": new Set(["0xf4500675"]), // SwarmFactory: createSwarm
   "0x0406491dacd7f931f2e9796f37b9b83431b559c6": new Set(["0xce8bcd19"]), // AgoraFeed: publish
   "0xe594406e9445aacf78d910b1be19700d3ba76861": new Set(["0xf0ca465a", "0x2e1a7d4d", "0x40e58ee5"]), // ComputeStream: createStream, withdraw, cancel
-  "0xcd614c48b687128f8ec18d64954b21bca445a906": new Set(["0xa06f5174", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0x896204f3", "0x2662951d", "0xa2256882"]), // ResearchSandboxRegistry: depositSandbox, setBaseline, commitManifest, revealManifest, submitOosReceipt, proposePromotion, activatePromotion
+  "0xb9b03f7ce485640d78185d57101a6be8a37a8a3e": new Set(["0xa06f5174", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0x896204f3", "0x2662951d", "0xa2256882"]), // ResearchSandboxRegistry: depositSandbox, setBaseline, commitManifest, revealManifest, submitOosReceipt, proposePromotion, activatePromotion
 };
 
 const NON_WIDENABLE_TARGETS = new Set([
