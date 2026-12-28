@@ -179,7 +179,10 @@ contract PrincipalBrowserPolicyModule {
         assertSequencerHealthy();
         IStockTokenFeed feed = stockTokenFeeds[token];
         if (address(feed) == address(0)) revert UnknownStockToken(token);
-        if (feed.oraclePaused()) revert OraclePaused(token);
+        // Plain Chainlink aggregators expose no oraclePaused(); treat as not paused (#398).
+        try feed.oraclePaused() returns (bool isPaused) {
+            if (isPaused) revert OraclePaused(token);
+        } catch {}
 
         (, int256 answer,, uint256 updatedAt,) = feed.latestRoundData();
         if (answer <= 0) revert InvalidOraclePrice(token, answer);
