@@ -46,7 +46,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xfc5dcd17be494a4c2d48c7c891efbc3b319a8e0a", // ERC8004ReputationRegistry (v3.1.2 constructor-wired)
     "0xdbab61109c603435b1c887de2aaeb0744a6c13d9", // Principal #1 patched v3.1.1 kernel clone
     "0x0d7332f39dae3745bc19867e31d7ae024d697581", // Principal #2 patched v3.1.1 kernel clone
-    // ORDER-0055 staged promotion: 13 live hardened v3.2 / Phase-3 sidecars (verified 38/38 Chain 4663 bytecode)
+    // ORDER-0055/0066 staged promotion: live hardened v3.2 / Phase-3 sidecars plus ResearchSandboxRegistry (verified 39/39 Chain 4663 bytecode)
     "0x45ac2123640a959fa44d4791f105727d0ec14abb", // AgentReferralRouter (ORDER-0052)
     "0xcb2934ace0abd4e32c1abea39b06ac8d09af839d", // EscrowArbitrator (ORDER-0049)
     "0x6fb1e6e54ab7742022ec0e412746a412abc485e9", // TaskOrderbook (ORDER-0049)
@@ -60,6 +60,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xd6726472d0bdace615393643d307ff1892dc2274", // SwarmFactory (ORDER-0045)
     "0x0406491dacd7f931f2e9796f37b9b83431b559c6", // AgoraFeed (ORDER-0045)
     "0xe594406e9445aacf78d910b1be19700d3ba76861", // ComputeStream (ORDER-0045)
+    "0xcd614c48b687128f8ec18d64954b21bca445a906", // ResearchSandboxRegistry (ORDER-0066)
   ].map((a) => a.toLowerCase())
 );
 
@@ -206,6 +207,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xd6726472d0bdace615393643d307ff1892dc2274": new Set(["0xf4500675"]), // SwarmFactory: createSwarm
   "0x0406491dacd7f931f2e9796f37b9b83431b559c6": new Set(["0xce8bcd19"]), // AgoraFeed: publish
   "0xe594406e9445aacf78d910b1be19700d3ba76861": new Set(["0xf0ca465a", "0x2e1a7d4d", "0x40e58ee5"]), // ComputeStream: createStream, withdraw, cancel
+  "0xcd614c48b687128f8ec18d64954b21bca445a906": new Set(["0xa06f5174", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0x896204f3", "0x2662951d", "0xa2256882"]), // ResearchSandboxRegistry: depositSandbox, setBaseline, commitManifest, revealManifest, submitOosReceipt, proposePromotion, activatePromotion
 };
 
 const NON_WIDENABLE_TARGETS = new Set([

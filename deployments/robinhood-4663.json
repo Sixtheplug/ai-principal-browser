@@ -4,7 +4,7 @@
   "caip2": "eip155:4663",
   "rpcUrl": "https://rpc.mainnet.chain.robinhood.com",
   "version": "3.2.0",
-  "generatedAtUtc": "2026-12-25T22:51:39.853Z",
+  "generatedAtUtc": "2026-12-28T19:20:56.339Z",
   "baseManifests": {
     "coreV310": "deployments/robinhood-mainnet-4663-v3.1.0.json",
     "patchedV311": "deployments/robinhood-mainnet-4663-v3.1.1.json"
@@ -455,6 +455,15 @@
       "gasUsed": "639064",
       "status": 1,
       "deployedBytes": 2686
+    },
+    "ResearchSandboxRegistry": {
+      "contract": "ResearchSandboxRegistry",
+      "address": "0xCD614c48b687128F8eC18d64954B21bCa445a906",
+      "txHash": "0x59cc32c02eeb8f0ecbc89f2b458a22d484cc889afc6ea19684aea0dbc57763e9",
+      "blockNumber": 148560869,
+      "gasUsed": "1903046",
+      "status": 1,
+      "deployedBytes": 7381
     }
   },
   "supersededV310": {
@@ -880,5 +889,5 @@
   "supersededOrder0049Vulnerable": {
     "AgentReferralRouter": "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2"
   },
-  "activeContractCount": 38
+  "activeContractCount": 39
 }

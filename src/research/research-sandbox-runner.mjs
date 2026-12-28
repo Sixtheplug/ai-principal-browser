@@ -48,12 +48,15 @@ export function loadSandboxConfig(configPath = DEFAULT_CONFIG_PATH) {
   const raw = JSON.parse(fs.readFileSync(configPath, "utf8"));
   const deployments = raw.deployments || {};
   const strategySealRegistry = String(deployments.strategySealRegistry || "").trim();
+  const researchSandboxRegistry = String(deployments.researchSandboxRegistry || "").trim();
   const stateAnchor = String(deployments.stateAnchor || "").trim();
   if (!ADDR_RE.test(strategySealRegistry)) fail("MISSING_STRATEGY_SEAL_REGISTRY");
+  if (!ADDR_RE.test(researchSandboxRegistry)) fail("MISSING_RESEARCH_SANDBOX_REGISTRY");
   if (!ADDR_RE.test(stateAnchor)) fail("MISSING_STATE_ANCHOR");
   return {
     chainId: Number(raw.mainnet?.chainId || 4663),
     strategySealRegistry,
+    researchSandboxRegistry,
     stateAnchor,
     identityRegistry: deployments.erc8004IdentityRegistry || null,
     teeAttestationValidator: deployments.teeAttestationValidator || null,
@@ -255,7 +258,7 @@ export function runResearchExperiment(input = {}) {
   }
   return {
     ok: true,
-    registry: cfg.strategySealRegistry,
+    registry: cfg.researchSandboxRegistry,
     manifest,
     digest,
     commit,

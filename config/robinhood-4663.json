@@ -37,7 +37,8 @@
     "rhAssetsApi": "https://api.robinhood.com/rhj/assets",
     "x402SettlementProofDriver": "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
     "erc8004IdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
-    "strategySealRegistry": "0xd9CDBB5f7D3E4a8ad9887597DdDF7d21A8c5E795"
+    "strategySealRegistry": "0xd9CDBB5f7D3E4a8ad9887597DdDF7d21A8c5E795",
+    "researchSandboxRegistry": "0xCD614c48b687128F8eC18d64954B21bCa445a906"
   },
   "lighterRh": {
     "contractAddress": "0x94bAB9693Ba2f6358507eFfcbd372b0660AFfF9d",
