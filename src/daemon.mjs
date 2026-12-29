@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
 import { fork } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +49,52 @@ import {
   resurrectStateBundle,
   buildAnchorStateCalldata,
 } from "./state/state-sync.mjs";
+import { persistLocalSnapshot, decryptAndVerifySnapshot } from "./state/continuity-engine.mjs";
+import { createReadRpcFailover, parseRpcEndpoints } from "./rails/read-rpc-failover.mjs";
+
+const BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
+function toRfc4648Base32(buf) {
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (const byte of buf) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+
+export function restoreAndVerifySnapshot({
+  snapshotDir = process.env.APB_SNAPSHOT_DIR || path.resolve(process.cwd(), ".apb-data", "snapshots"),
+  cid = null,
+  encryptionKey,
+  expectedStateRoot = null,
+} = {}) {
+  const baseDir = path.resolve(snapshotDir);
+  let targetCid = cid;
+  if (!targetCid) {
+    const manifestPath = path.join(baseDir, "manifest.json");
+    if (!fs.existsSync(manifestPath)) throw new Error("SNAPSHOT_MANIFEST_MISSING");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    targetCid = manifest?.latest?.cid || manifest?.snapshots?.[manifest.snapshots.length - 1]?.cid;
+  }
+  if (!targetCid) throw new Error("SNAPSHOT_CID_MISSING");
+  const snapPath = path.resolve(baseDir, `${targetCid}.json`);
+  if (!snapPath.startsWith(baseDir + path.sep) || !fs.existsSync(snapPath)) {
+    throw new Error(`SNAPSHOT_NOT_FOUND:${targetCid}`);
+  }
+  const bundle = JSON.parse(fs.readFileSync(snapPath, "utf8"));
+  return decryptAndVerifySnapshot({
+    bundle,
+    encryptionKey,
+    expectedStateRoot: expectedStateRoot || bundle.stateRoot,
+  });
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TRYBOT_WORKER_PATH = path.join(__dirname, "evolution", "trybot-worker.mjs");
@@ -78,12 +125,16 @@ export function buildStrippedWorkerEnv(sourceEnv = process.env) {
 
 export function createBrowserDaemon({
   rpcUrl,
+  rpcEndpoints = null,
   executionMode = process.env.APB_EXECUTION_MODE || "read-only",
   agentId = process.env.PRINCIPAL_AGENT_ID ? Number(process.env.PRINCIPAL_AGENT_ID) : null,
   sovereignAccountAddress = process.env.SOVEREIGN_ACCOUNT_ADDRESS || null,
   merchantPrincipalAddress = null,
   merchantBaseOrigin = null,
-  ledgerDbPath = process.env.PRINCIPAL_LEDGER_DB || ":memory:",
+  dataDir = process.env.APB_DATA_DIR || null,
+  snapshotDir = process.env.APB_SNAPSHOT_DIR || null,
+  backupSnapshotDir = process.env.APB_BACKUP_SNAPSHOT_DIR || null,
+  ledgerDbPath = process.env.PRINCIPAL_LEDGER_DB || null,
   auditDbPath = process.env.PRINCIPAL_AUDIT_DB || DEFAULT_AUDIT_DB_PATH,
   canaryDbPath = process.env.PRINCIPAL_CANARY_DB || DEFAULT_CANARY_DB_PATH,
   watchdogStallTimeoutMs = Number(process.env.WATCHDOG_STALL_TIMEOUT_MS || 15_000),
@@ -99,6 +150,23 @@ export function createBrowserDaemon({
   const mode = String(executionMode || "read-only").toLowerCase() === "live" ? "live" : "read-only";
   const cfg = loadConfig();
   const targetRpc = rpcUrl || process.env.ROBINHOOD_RPC_URL || cfg.mainnet.rpcUrl;
+  const resolvedEndpoints = parseRpcEndpoints(rpcEndpoints || targetRpc);
+  const readRpcFailover = createReadRpcFailover({
+    rpcEndpoints: resolvedEndpoints,
+    fetchFn,
+    skipSsrfCheck: skipRpcSsrfCheck,
+  });
+  const resolvedDataDir = dataDir ? path.resolve(dataDir) : null;
+  const resolvedSnapshotDir = snapshotDir
+    ? path.resolve(snapshotDir)
+    : resolvedDataDir
+      ? path.join(resolvedDataDir, "snapshots")
+      : path.resolve(process.cwd(), ".apb-data", "snapshots");
+  const resolvedBackupSnapshotDir = backupSnapshotDir ? path.resolve(backupSnapshotDir) : null;
+  const resolvedLedgerDbPath = ledgerDbPath || (resolvedDataDir ? path.join(resolvedDataDir, "ledger.sqlite") : ":memory:");
+  if (resolvedLedgerDbPath !== ":memory:") {
+    fs.mkdirSync(path.dirname(resolvedLedgerDbPath), { recursive: true });
+  }
   const guardedRpcFetch = async (url, init) => {
     if (!skipRpcSsrfCheck) {
       const urlStr = typeof url === "string" ? url : url instanceof URL ? url.toString() : String(url?.url || "");
@@ -109,7 +177,7 @@ export function createBrowserDaemon({
   let isShutdown = false;
   const perception = new DualZonePerceptionEngine();
   const devtools = new CryptographicDevTools(auditDbPath);
-  const ledger = new PrincipalLedger({ dbPath: ledgerDbPath, chainId: cfg.mainnet.chainId });
+  const ledger = new PrincipalLedger({ dbPath: resolvedLedgerDbPath, chainId: cfg.mainnet.chainId });
   const watchdog = new SequencerInclusionWatchdog({
     ledger,
     stallTimeoutMs: watchdogStallTimeoutMs,
@@ -1066,7 +1134,58 @@ export function createBrowserDaemon({
       encryptionKeyHex: effectiveKeyHex,
       harnessVersion,
     });
-    const encryptedCid = `ipfs://bafy${bundle.stateRoot.slice(2, 50)}`;
+    const enc = bundle.bundle;
+    const cipherBuf = Buffer.from(enc.ciphertext, "base64");
+    const ivHex = Buffer.from(enc.iv, "base64").toString("hex");
+    const authTagHex = Buffer.from(enc.authTag, "base64").toString("hex");
+    const digest = crypto.createHash("sha256").update(cipherBuf).digest("hex");
+    const localCid = `cidv1-sha256-${digest}`;
+    const encryptedCid = `ipfs://bafybei${toRfc4648Base32(Buffer.from(digest, "hex")).slice(0, 52)}`;
+    const targetSnapshotDir = resolvedSnapshotDir;
+    const diskBundle = {
+      version: "continuity-v1",
+      cid: localCid,
+      encryptedCid,
+      agentId: effectiveAgentId,
+      stateRoot: bundle.stateRoot,
+      codeHash: bundle.harnessHash,
+      ivHex,
+      authTagHex,
+      ciphertextB64: enc.ciphertext,
+      sha256: digest,
+      createdAt: new Date().toISOString(),
+    };
+    const filePath = persistLocalSnapshot(diskBundle, targetSnapshotDir);
+    let backupPath = null;
+    if (resolvedBackupSnapshotDir) {
+      backupPath = persistLocalSnapshot(diskBundle, resolvedBackupSnapshotDir);
+    }
+    const manifestPath = path.join(targetSnapshotDir, "manifest.json");
+    let manifest = { version: "continuity-manifest-v1", latest: null, snapshots: [] };
+    if (fs.existsSync(manifestPath)) {
+      try {
+        manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+        if (!Array.isArray(manifest.snapshots)) manifest.snapshots = [];
+      } catch {
+        manifest = { version: "continuity-manifest-v1", latest: null, snapshots: [] };
+      }
+    }
+    const meta = {
+      cid: localCid,
+      encryptedCid,
+      agentId: effectiveAgentId,
+      stateRoot: bundle.stateRoot,
+      sha256: digest,
+      filePath,
+      backupPath,
+      atUtc: diskBundle.createdAt,
+    };
+    manifest.latest = meta;
+    manifest.snapshots.push(meta);
+    if (manifest.snapshots.length > 50) manifest.snapshots = manifest.snapshots.slice(-50);
+    const tmpManifest = `${manifestPath}.tmp.${process.pid}`;
+    fs.writeFileSync(tmpManifest, JSON.stringify(manifest, null, 2) + "\n");
+    fs.renameSync(tmpManifest, manifestPath);
     const calldata = buildAnchorStateCalldata({
       agentId: effectiveAgentId,
       stateRoot: bundle.stateRoot,
@@ -1074,14 +1193,18 @@ export function createBrowserDaemon({
       encryptedCid,
     });
     const entry = {
-      atUtc: new Date().toISOString(),
+      atUtc: diskBundle.createdAt,
       contract,
       agentId: effectiveAgentId,
       mode,
       selector: "0xabf7d8f5",
       stateRoot: bundle.stateRoot,
       harnessHash: bundle.harnessHash,
+      cid: localCid,
       encryptedCid,
+      filePath,
+      backupPath,
+      manifestPath,
       calldata,
     };
     stateSyncHistory.push(entry);
@@ -1281,10 +1404,15 @@ export function createBrowserDaemon({
     resolveOmniboxUri,
     assertSafeResolvedHost,
     evaluateCounterparty,
+    readRpcFailover,
     stateSync: {
       stateAnchorAddress: LIVE_STATE_ANCHOR_4663,
+      snapshotDir: resolvedSnapshotDir,
+      backupSnapshotDir: resolvedBackupSnapshotDir,
       createEncryptedStateBundle,
       resurrectStateBundle,
+      restoreAndVerifySnapshot: (opts = {}) =>
+        restoreAndVerifySnapshot({ snapshotDir: resolvedSnapshotDir, ...opts }),
       buildAnchorStateCalldata,
     },
   };

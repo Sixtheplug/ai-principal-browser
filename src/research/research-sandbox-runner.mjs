@@ -327,24 +327,29 @@ export function enforcePromotionGate({
   return { ok: true, promotionsInWindow: recent.length + 1, maxPromotionsPerWeek: MAX_PROMOTIONS_PER_WEEK };
 }
 
-export function buildAnchorDigestPayload({ agentId, digest, codeHash, memoryCid = "research-sandbox", traceCid } = {}) {
+export function buildAnchorDigestPayload({ agentId, digest, codeHash, memoryCid, traceCid } = {}) {
   const id = Number(agentId);
   if (!Number.isInteger(id) || id < 1) fail("INVALID_AGENT_ID");
   if (!BYTES32_RE.test(String(digest || "")) || /^0x0{64}$/i.test(digest)) fail("INVALID_DIGEST");
   const resolvedCode = codeHash || digest;
   if (!BYTES32_RE.test(String(resolvedCode || "")) || /^0x0{64}$/i.test(resolvedCode)) fail("INVALID_CODE_HASH");
   const cfg = loadSandboxConfig();
+  const cid = String(memoryCid || `research:${String(digest).slice(2, 18)}`).slice(0, 128);
   return {
     chainId: cfg.chainId,
-    to: cfg.stateAnchor,
-    method: "StateAnchor.anchorState(uint256,bytes32,bytes32,string,string)",
+    to: cfg.agoraFeed || "0x0406491dacd7f931f2e9796F37B9b83431B559c6",
+    selector: "0xce8bcd19",
+    method: "AgoraFeed.publish(uint256,bytes32,string,uint8)",
+    continuitySlotProtected: true,
     unsignedOnly: true,
     args: {
       agentId: id,
-      stateRoot: String(digest).toLowerCase(),
+      parentPostId: 0,
+      contentHash: String(digest).toLowerCase(),
       codeHash: String(resolvedCode).toLowerCase(),
-      memoryCid: String(memoryCid),
-      traceCid: String(traceCid || digest).toLowerCase(),
+      cid,
+      kind: 1,
+      traceRef: String(traceCid || digest).toLowerCase(),
     },
   };
 }

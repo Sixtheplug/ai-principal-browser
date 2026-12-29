@@ -54,6 +54,7 @@ export async function verifyProofBundle({
 export function buildProofAnchorCalldata({
   agentId,
   proofBundle,
+  agoraFeedTarget,
   stateAnchorTarget,
   configPath,
 } = {}) {
@@ -64,37 +65,35 @@ export function buildProofAnchorCalldata({
   if (!proofBundle || proofBundle.verifierStatus !== "PROVED") {
     fail("UNVERIFIED_PROOF_BUNDLE", "proofBundle must be PROVED");
   }
-  const target = String(stateAnchorTarget || cfg.deployments?.stateAnchor || "").toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(target)) fail("INVALID_TARGET", "invalid stateAnchorTarget");
+  const target = String(
+    agoraFeedTarget || stateAnchorTarget || cfg.deployments?.agoraFeed || "0x0406491dacd7f931f2e9796f37b9b83431b559c6"
+  ).toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(target)) fail("INVALID_TARGET", "invalid agoraFeedTarget");
   if (denylist.has(target)) fail("REVOKED_TARGET", target);
 
-  const memoryCid = String(proofBundle.proofUri || "ipfs://proof-bundle");
-  const traceCid = `vericoding:${proofBundle.verifierStatus}`;
-  // anchorState(uint256,bytes32,bytes32,string,string)
-  const headSize = 5 * 32;
-  const encMem = encodeAbiString(memoryCid);
-  const encTrace = encodeAbiString(traceCid);
-  const memOffset = headSize;
-  const traceOffset = headSize + encMem.length / 2;
-
+  const proofUri = String(proofBundle.proofUri || `vericoding:${proofBundle.bundleDigest.slice(2, 18)}`).slice(0, 128);
+  // AgoraFeed.publish(uint256 parentPostId, bytes32 contentHash, string cid, uint8 kind) -> 0xce8bcd19
+  const headSize = 4 * 32;
+  const encCid = encodeAbiString(proofUri);
   const data =
-    "0xabf7d8f5" +
-    uintWord(id) +
+    "0xce8bcd19" +
+    uintWord(0n) +
     proofBundle.artifactDigest.slice(2) +
-    proofBundle.leanDigest.slice(2) +
-    uintWord(memOffset) +
-    uintWord(traceOffset) +
-    encMem +
-    encTrace;
+    uintWord(headSize) +
+    uintWord(1n) +
+    encCid;
 
   return {
     unsignedOnly: true,
+    continuitySlotProtected: true,
     chainId: 4663,
     to: target,
     value: "0",
     data,
     selector: data.slice(0, 10),
-    method: "StateAnchor.anchorState(uint256,bytes32,bytes32,string,string)",
+    method: "AgoraFeed.publish(uint256,bytes32,string,uint8)",
+    agentId: id.toString(),
+    leanDigest: proofBundle.leanDigest,
     bundleDigest: proofBundle.bundleDigest,
   };
 }

@@ -226,7 +226,9 @@ test("research sandbox rejects a third weekly promotion and any MANDATE-00 risk 
     (err) => err.code === "RISK_BOUNDS_LOOSENING_FORBIDDEN"
   );
   const payload = buildAnchorDigestPayload({ agentId: 1, digest: SCORER });
-  assert.equal(payload.to.toLowerCase(), "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c");
+  assert.equal(payload.to.toLowerCase(), "0x0406491dacd7f931f2e9796f37b9b83431b559c6");
+  assert.equal(payload.selector, "0xce8bcd19");
+  assert.equal(payload.continuitySlotProtected, true);
   assert.equal(payload.unsignedOnly, true);
 });
 

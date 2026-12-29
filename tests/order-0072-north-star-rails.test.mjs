@@ -27,8 +27,9 @@ test("ORDER-0072 (#294, #312): proof-checker-worker verifies bundles, blocks sor
 
   const tx = buildProofAnchorCalldata({ agentId: 1, proofBundle: bundle });
   assert.equal(tx.unsignedOnly, true);
-  assert.equal(tx.selector, "0xabf7d8f5");
-  assert.equal(tx.to, CFG.deployments.stateAnchor.toLowerCase());
+  assert.equal(tx.continuitySlotProtected, true);
+  assert.equal(tx.selector, "0xce8bcd19");
+  assert.notEqual(tx.to, CFG.deployments.stateAnchor.toLowerCase());
 
   await assert.rejects(
     () => verifyProofBundle({ artifactSource: "fn x(){}", specAssertions: ["ok"], leanOutput: "theorem t := by sorry" }),
