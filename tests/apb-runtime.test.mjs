@@ -2294,7 +2294,7 @@ test("ORDER-0005: v3.1.1-hybrid config parity & Glass UI workLoop / stateSync pa
   const cfg = JSON.parse(fs.readFileSync(new URL("../config/robinhood-4663.json", import.meta.url), "utf8"));
   assert.equal(cfg.deployments.manifestVersion, "3.2.0");
   assert.equal(cfg.deployments.externalLiquidityBridgeDriver, "0x941BDD1AA614DA9485E6236F6233232f73058614");
-  assert.equal(cfg.deployments.subAgentEscrowDriverV2, "0xBC6b81767e561a82a444E31c508A385b996ee679");
+  assert.equal(cfg.deployments.subAgentEscrowDriverV2, "0x58d04ABa703993f3831adC41FAB313E146a1342F");
   assert.equal(cfg.deployments.erc8004ReputationRegistry, "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a");
   assert.equal(cfg.deployments.teeAttestationValidator, "0x589b211351AEEeb10e991a59a8247037Ad5624a5");
 
@@ -2331,7 +2331,7 @@ test("ORDER-0006: signer-worker allows 4 promoted v3.1.1 drop-ins with valid sel
   try {
     const validCalls = [
       ["0x941BDD1AA614DA9485E6236F6233232f73058614", "0xca8d8681" + "0".repeat(128)],
-      ["0xBC6b81767e561a82a444E31c508A385b996ee679", "0xfabcecac" + "0".repeat(128)],
+      ["0x58d04ABa703993f3831adC41FAB313E146a1342F", "0xfabcecac" + "0".repeat(128)],
       ["0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", "0x0e4603b8" + "0".repeat(128)],
       ["0x589b211351AEEeb10e991a59a8247037Ad5624a5", "0x980dbf03" + "0".repeat(128)],
     ];
@@ -2861,7 +2861,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C",
     "0x6C4FCd4C8f0cD0646567154A10296670fff65E22",
     "0x941bdd1aa614da9485e6236f6233232f73058614",
-    "0xbc6b81767e561a82a444e31c508a385b996ee679",
+    "0x58d04aba703993f3831adc41fab313e146a1342f",
     "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
     "0x589b211351aeeeb10e991a59a8247037ad5624a5",
     "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
@@ -3142,7 +3142,7 @@ test("ORDER-0021: signer-worker pure v3.1.1 cutover — 0xdeadbeef fail-closed a
   }
 });
 
-test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS case (#104), HKDF parity (#100), v3.1.1 defaults (#101/#102), stateSync agentId (#105) & on-chain x402 discovery (#107)", async () => {
+test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS case (#104), HKDF parity (#100), v3.1.1 defaults (#101/#102), stateSync agentId (#109) & on-chain x402 discovery (#107)", async () => {
   const fs = await import("node:fs");
   const { createBrowserDaemon } = await import("../src/daemon.mjs");
   const { resolveOmniboxUri } = await import("../src/browser/omnibox.mjs");
@@ -3162,7 +3162,7 @@ test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS 
   await assert.rejects(() => d.requestPaidCompute({ url: "HTTPS://127.0.0.1/admin", body: {}, maxUsdg6: "1000" }), /SSRF_BLOCKED_HOST/);
   assert.equal(fetchCalled, false, "SSRF URLs must be rejected before fetchFn is called");
 
-  // #105: runStateSyncCycle rejects omitted or invalid agentId=0
+  // #109: runStateSyncCycle rejects omitted or invalid agentId=0
   await assert.rejects(() => d.runStateSyncCycle({ agentIdOverride: 0 }), /STATE_SYNC_INVALID_AGENT_ID/);
   await assert.rejects(() => d.runStateSyncCycle({ agentIdOverride: null }), /STATE_SYNC_INVALID_AGENT_ID/);
   const okSync = await d.runStateSyncCycle({ agentIdOverride: 1 });
@@ -3778,3 +3778,60 @@ test("ORDER-0064: signer-worker purges 3 superseded Track B targets and fail-clo
 
 
 
+
+test("ORDER-0075 (#437): signer-worker hard-blocks depositSandbox (0xa06f5174) on retired ResearchSandboxRegistry and allows withdrawSandbox on ORDER-0075 registry", async () => {
+  const { fork } = await import("node:child_process");
+  const path = await import("node:path");
+  const workerPath = path.resolve("src/signer/signer-worker.mjs");
+  const RETIRED_SANDBOX = "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E";
+  const ACTIVE_SANDBOX = "0xB11a5a6d82C0A8898AB9BEAB1f7Bc4BaFBa62288";
+  const pad = "00".repeat(32);
+
+  for (const extraEnv of [
+    {},
+    { WORKER_ALLOWED_SELECTORS: `${RETIRED_SANDBOX}:0xa06f5174` },
+  ]) {
+    const child = fork(workerPath, [], {
+      env: {
+        ...process.env,
+        AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+        WORKER_ALLOWED_TARGETS: "",
+        WORKER_ALLOWED_SELECTORS: "",
+        ...extraEnv,
+      },
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+    });
+    let seq = 0;
+    const send = (msg) =>
+      new Promise((resolve, reject) => {
+        const id = ++seq;
+        const timer = setTimeout(() => reject(new Error("SIGNER_TIMEOUT")), 4000);
+        const onMsg = (resp) => {
+          if (resp?.id !== id) return;
+          clearTimeout(timer);
+          child.off("message", onMsg);
+          resolve(resp);
+        };
+        child.on("message", onMsg);
+        child.send({ ...msg, id });
+      });
+    try {
+      const blocked = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to: RETIRED_SANDBOX, data: "0xa06f5174" + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+      });
+      assert.equal(blocked.ok, false);
+      assert.match(String(blocked.error || ""), /WORKER_POLICY_SELECTOR_DENIED/);
+
+      const allowed = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to: ACTIVE_SANDBOX, data: "0xaf8e28b4" + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+      });
+      assert.equal(allowed.ok, true, `Expected withdrawSandbox 0xaf8e28b4 allowed, got ${allowed.error}`);
+    } finally {
+      child.kill("SIGTERM");
+    }
+  }
+});

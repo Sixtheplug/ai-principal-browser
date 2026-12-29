@@ -8,7 +8,7 @@ const LEAD = "0x" + "a1".repeat(20);
 const SCOUT = "0x" + "b2".repeat(20);
 const VERIFIER = "0x" + "c3".repeat(20);
 const revoked = [...loadRailConfig().denylist][0];
-const parent = { bountyId: "BOUNTY-DRV-001", status: "OPEN", rewardUsdg6: "15000000", escrowDriver: "0xBC6b81767e561a82a444E31c508A385b996ee679" };
+const parent = { bountyId: "BOUNTY-DRV-001", status: "OPEN", rewardUsdg6: "15000000", escrowDriver: "0x58d04ABa703993f3831adC41FAB313E146a1342F" };
 const subs = [
   { role: "scout", address: SCOUT, agentId: 2, payoutUsdg6: "4000000" },
   { role: "verifier", address: VERIFIER, agentId: 3, payoutUsdg6: "6000000" },
