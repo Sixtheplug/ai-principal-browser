@@ -211,7 +211,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xd6726472d0bdace615393643d307ff1892dc2274": new Set(["0xf4500675"]), // SwarmFactory: createSwarm
   "0x0406491dacd7f931f2e9796f37b9b83431b559c6": new Set(["0xce8bcd19"]), // AgoraFeed: publish
   "0xe594406e9445aacf78d910b1be19700d3ba76861": new Set(["0xf0ca465a", "0x2e1a7d4d", "0x40e58ee5"]), // ComputeStream: createStream, withdraw, cancel
-  "0xb9b03f7ce485640d78185d57101a6be8a37a8a3e": new Set(["0xa06f5174", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0x896204f3", "0x2662951d", "0xa2256882"]), // ResearchSandboxRegistry: depositSandbox, setBaseline, commitManifest, revealManifest, submitOosReceipt, proposePromotion, activatePromotion
+  "0xb9b03f7ce485640d78185d57101a6be8a37a8a3e": new Set(["0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0x896204f3", "0x2662951d", "0xa2256882"]), // ResearchSandboxRegistry: setBaseline, commitManifest, revealManifest, submitOosReceipt, proposePromotion, activatePromotion (0xa06f5174 depositSandbox stripped #437)
   "0xb689d4c948e75bb6b2b479cc3d26927922e27b14": new Set(["0x85020be2", "0xa0672e80", "0x5a6bd7a7", "0x90d50972", "0x4e71d92d"]), // PnLRevenueSplitter (ORDER-0071): createVault, depositEquity, realizePnL, withdrawEquity, claim (Governor setKernelApproved 0x10c1964b excluded)
   "0xa67a35dbad70b21747fe4774e72661c2dd801d41": new Set(["0x36db6b85", "0x208afd74", "0x5f34dca1", "0x46ffbd65", "0x21a46dd5", "0x4e71d92d"]), // AtomicSubcontractEscrow (ORDER-0071): openJob, bindSubcontracts, bindDownstream, submitDeliverable, settleSubcontract, claim
   "0xf1f89a3359d2340b2298340f8b16fc9692f567cc": new Set(["0x1619b8ea", "0xa7d6333d"]), // ExternalGDPAccountant (ORDER-0071): recordX402Cycle, recordEscrowCycle
@@ -271,6 +271,11 @@ function enforceWorkerPolicy(tx) {
     if ((to === V310_KERNEL_TEMPLATE || to === V311_KERNEL_TEMPLATE || to === V321_KERNEL_TEMPLATE) && preSel === "0x9cae27d2") {
       throw new Error(
         `WORKER_POLICY_SELECTOR_DENIED: commitAuditRoot (0x9cae27d2) blocked on locked shared PrincipalRiskKernel template (${to}) — target a principal clone instead (#11)`
+      );
+    }
+    if (to === "0xb9b03f7ce485640d78185d57101a6be8a37a8a3e" && preSel === "0xa06f5174") {
+      throw new Error(
+        `WORKER_POLICY_SELECTOR_DENIED: depositSandbox (0xa06f5174) blocked on ResearchSandboxRegistry (${to}) — no withdrawal/refund path (#437)`
       );
     }
   }

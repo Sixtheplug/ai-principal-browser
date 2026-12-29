@@ -3778,3 +3778,59 @@ test("ORDER-0064: signer-worker purges 3 superseded Track B targets and fail-clo
 
 
 
+
+test("ORDER-0075 (#437): signer-worker hard-blocks depositSandbox (0xa06f5174) on ResearchSandboxRegistry even with WORKER_ALLOWED_SELECTORS override", async () => {
+  const { fork } = await import("node:child_process");
+  const path = await import("node:path");
+  const workerPath = path.resolve("src/signer/signer-worker.mjs");
+  const RESEARCH_SANDBOX = "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E";
+  const pad = "00".repeat(32);
+
+  for (const extraEnv of [
+    {},
+    { WORKER_ALLOWED_SELECTORS: `${RESEARCH_SANDBOX}:0xa06f5174` },
+  ]) {
+    const child = fork(workerPath, [], {
+      env: {
+        ...process.env,
+        AGENT_SIGNER_PRIVATE_KEY: "0x" + "1".repeat(64),
+        WORKER_ALLOWED_TARGETS: "",
+        WORKER_ALLOWED_SELECTORS: "",
+        ...extraEnv,
+      },
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+    });
+    let seq = 0;
+    const send = (msg) =>
+      new Promise((resolve, reject) => {
+        const id = ++seq;
+        const timer = setTimeout(() => reject(new Error("SIGNER_TIMEOUT")), 4000);
+        const onMsg = (resp) => {
+          if (resp?.id !== id) return;
+          clearTimeout(timer);
+          child.off("message", onMsg);
+          resolve(resp);
+        };
+        child.on("message", onMsg);
+        child.send({ ...msg, id });
+      });
+    try {
+      const blocked = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to: RESEARCH_SANDBOX, data: "0xa06f5174" + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+      });
+      assert.equal(blocked.ok, false);
+      assert.match(String(blocked.error || ""), /WORKER_POLICY_SELECTOR_DENIED/);
+
+      const allowed = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to: RESEARCH_SANDBOX, data: "0x494a6ef2" + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+      });
+      assert.equal(allowed.ok, true, `Expected commitManifest 0x494a6ef2 allowed, got ${allowed.error}`);
+    } finally {
+      child.kill("SIGTERM");
+    }
+  }
+});
