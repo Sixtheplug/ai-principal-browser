@@ -45,12 +45,12 @@ test("ORDER-0050 (#328): selectBestVenueRoute fails closed on invalid allocation
   assert.equal(overCap.verdict, "REJECTED_ALLOCATION_CAP");
 });
 
-test("ORDER-0050/0053/0059/0060/0064/0069 (#327/#337/#338/#351): browser manifests nest all superseded addresses (105 total)", () => {
+test("ORDER-0050/0053/0059/0060/0064/0069/0075 (#327/#337/#338/#351): browser manifests nest all superseded addresses (109 total)", () => {
   const dep = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "deployments/robinhood-4663.json"), "utf8"));
   const cfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "config/robinhood-4663.json"), "utf8"));
 
-  assert.equal(dep.revokedOrDeprecatedAddressesDoNotUse.length, 105);
-  assert.equal(cfg.revokedOrDeprecatedAddressesDoNotUse.length, 105);
+  assert.equal(dep.revokedOrDeprecatedAddressesDoNotUse.length, 109);
+  assert.equal(cfg.revokedOrDeprecatedAddressesDoNotUse.length, 109);
 
   const depSet = new Set(dep.revokedOrDeprecatedAddressesDoNotUse.map((a) => a.toLowerCase()));
   const cfgSet = new Set(cfg.revokedOrDeprecatedAddressesDoNotUse.map((a) => a.toLowerCase()));

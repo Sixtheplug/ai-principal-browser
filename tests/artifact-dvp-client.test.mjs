@@ -12,7 +12,7 @@ import {
 } from "../src/rails/artifact-dvp-client.mjs";
 import { loadRailConfig, sha256Hex } from "../src/rails/capital-rails-common.mjs";
 
-const ESCROW = "0xBC6b81767e561a82a444E31c508A385b996ee679";
+const ESCROW = "0x58d04ABa703993f3831adC41FAB313E146a1342F";
 const buyer = crypto.generateKeyPairSync("x25519");
 const NOW = 1_800_000_000;
 
@@ -91,6 +91,6 @@ test("#277 verifyAndSettleArtifactOrder fails closed", () => {
   assert.throws(run({ orderId: 0 }), /INVALID_ORDER_ID/);
   assert.throws(run({ escrowTarget: "0x" + "12".repeat(20) }), /UNSUPPORTED_ESCROW_TARGET/);
   const { denylist } = loadRailConfig();
-  assert.equal(denylist.size, 105);
+  assert.equal(denylist.size, 109);
   for (const revoked of denylist) assert.throws(run({ escrowTarget: revoked }), /REVOKED_TARGET/);
 });
