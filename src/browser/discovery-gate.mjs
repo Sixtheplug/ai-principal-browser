@@ -40,12 +40,12 @@ export async function verifyDiscoveryGate({
 
   if (bundle?.chainId !== 4663) violations.push(`BAD_CHAIN_ID:${bundle?.chainId}`);
   if (bundle?.version !== "3.2.0") violations.push(`BAD_VERSION:${bundle?.version}`);
-  if (Number(bundle?.activeContractCount) !== 39) violations.push(`BAD_CONTRACT_COUNT:${bundle?.activeContractCount}`);
+  if (Number(bundle?.activeContractCount) !== 43) violations.push(`BAD_CONTRACT_COUNT:${bundle?.activeContractCount}`);
   if (Number(bundle?.mcpToolCount) !== 28) violations.push(`BAD_MCP_TOOL_COUNT:${bundle?.mcpToolCount}`);
   if (bundle?.activeRevokedOverlapCount !== 0) violations.push(`ACTIVE_REVOKED_OVERLAP:${bundle?.activeRevokedOverlapCount}`);
 
   const contracts = Array.isArray(bundle?.contracts) ? bundle.contracts : [];
-  if (contracts.length !== 39) violations.push(`CONTRACT_LIST_LENGTH:${contracts.length}`);
+  if (contracts.length !== 43) violations.push(`CONTRACT_LIST_LENGTH:${contracts.length}`);
 
   const rpc = async (method, params, id) => {
     const r = await fetchImpl(rpcUrl, {

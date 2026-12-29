@@ -74,7 +74,7 @@ test("ORDER-0039 (#195): verifyDiscoveryGate passes cleanly when all 25 bytecode
   const res = await verifyDiscoveryGate({ proof: bundle, localManifestPath: MANIFEST_PATH, fetchImpl: makeMockFetch(bundle) });
   assert.equal(res.ok, true);
   assert.deepEqual(res.violations, []);
-  assert.equal(res.checkedContracts, 39);
+  assert.equal(res.checkedContracts, 43);
 });
 
 test("ORDER-0039 (#195): verifyDiscoveryGate fails closed on bytecode drift, governance drift & revoked address leak", async () => {

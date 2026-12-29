@@ -464,6 +464,50 @@
       "gasUsed": "1675005",
       "status": 1,
       "deployedBytes": 7321
+    },
+    "UnderwritingSlashingVault": {
+      "contract": "UnderwritingSlashingVault",
+      "address": "0xf63c3De854Ab6f272C17873093A87CE2Be8f87a8",
+      "txHash": "0x05841c63e8c6ac0bf79691e4c1af86a6c1763fed1282e1ff9e404c4924fb0daf",
+      "blockNumber": 149176245,
+      "gasUsed": "2824234",
+      "status": 1,
+      "deployedBytes": 12071,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
+      "order": "ORDER-0071"
+    },
+    "AtomicSubcontractEscrow": {
+      "contract": "AtomicSubcontractEscrow",
+      "address": "0xA67A35dBaD70b21747Fe4774E72661c2DD801d41",
+      "txHash": "0xaaa9f33404ffd2c51f6d760f932b6e352319d04e9426fe88b706b0f6df024724",
+      "blockNumber": 149176289,
+      "gasUsed": "1456253",
+      "status": 1,
+      "deployedBytes": 6362,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
+      "order": "ORDER-0071"
+    },
+    "ExternalGDPAccountant": {
+      "contract": "ExternalGDPAccountant",
+      "address": "0xF1F89a3359d2340B2298340f8B16Fc9692F567Cc",
+      "txHash": "0xb22d1bb265168bc6349991392d0debf1ee563413482e72299bb5d2b284d24123",
+      "blockNumber": 149176336,
+      "gasUsed": "713111",
+      "status": 1,
+      "deployedBytes": 3031,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
+      "order": "ORDER-0071"
+    },
+    "PnLRevenueSplitter": {
+      "contract": "PnLRevenueSplitter",
+      "address": "0xb689D4C948e75bB6B2B479cC3d26927922E27b14",
+      "txHash": "0x9758aea635d34126c020a219785926f6efdd9773f23c952c28a8525d3d392c73",
+      "blockNumber": 149176380,
+      "gasUsed": "1730765",
+      "status": 1,
+      "deployedBytes": 7631,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
+      "order": "ORDER-0071"
     }
   },
   "supersededV310": {
@@ -890,5 +934,5 @@
   "supersededOrder0049Vulnerable": {
     "AgentReferralRouter": "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2"
   },
-  "activeContractCount": 39
+  "activeContractCount": 43
 }
