@@ -20,6 +20,7 @@ export function computeSubstrateExportDigest(bundle) {
     chainId: bundle.chainId,
     activeContractCount: bundle.activeContractCount,
     mcpToolCount: bundle.mcpToolCount,
+    ...(bundle.liveChainReads !== undefined ? { liveChainReads: bundle.liveChainReads } : {}),
     dependencies: bundle.dependencies,
     contracts: bundle.contracts,
     principals: bundle.principals,
@@ -39,11 +40,20 @@ export function verifySubstrateExport(bundle, { configPath = DEFAULT_CONFIG_PATH
     err.code = "SUBSTRATE_DIGEST_MISMATCH";
     throw err;
   }
+  if (
+    bundle.liveChainReads !== true ||
+    !Array.isArray(bundle.principals) ||
+    bundle.principals.some((p) => p.readStatus !== "ok")
+  ) {
+    const err = new Error("SUBSTRATE_LIVE_READS_INCOMPLETE: liveChainReads must be true and all principals must have readStatus === 'ok'");
+    err.code = "SUBSTRATE_LIVE_READS_INCOMPLETE";
+    throw err;
+  }
   const cfg = JSON.parse(fs.readFileSync(configPath, "utf8"));
   const cfgContracts = cfg.deployments || {};
   const bundleContracts = bundle.contracts || {};
   const bundleKeys = Object.keys(bundleContracts);
-  if (bundle.activeContractCount !== bundleKeys.length || bundleKeys.length < 43) {
+  if (bundle.activeContractCount !== bundleKeys.length || bundleKeys.length < 48) {
     const err = new Error(`SUBSTRATE_CONTRACT_COUNT_MISMATCH: count=${bundle.activeContractCount} keys=${bundleKeys.length}`);
     err.code = "SUBSTRATE_CONTRACT_COUNT_MISMATCH";
     throw err;
@@ -61,6 +71,7 @@ export function verifySubstrateExport(bundle, { configPath = DEFAULT_CONFIG_PATH
   }
   return {
     ok: true,
+    liveChainReads: true,
     exportDigest: expectedDigest,
     activeContractCount: bundleKeys.length,
     chainId: bundle.chainId,

@@ -108,7 +108,7 @@ test("ORDER-0074 (#447): substrate-export verifies exportDigest and active contr
   for (const [k, v] of Object.entries(CFG.deployments || {})) {
     if (typeof v === "string" && /^0x[0-9a-fA-F]{40}$/.test(v)) contracts[k] = v;
   }
-  while (Object.keys(contracts).length < 43) {
+  while (Object.keys(contracts).length < 48) {
     contracts[`ExtraContract${Object.keys(contracts).length}`] = `0x${(Object.keys(contracts).length + 1).toString(16).padStart(40, "0")}`;
   }
   const core = {
@@ -117,9 +117,10 @@ test("ORDER-0074 (#447): substrate-export verifies exportDigest and active contr
     chainId: 4663,
     activeContractCount: Object.keys(contracts).length,
     mcpToolCount: 28,
+    liveChainReads: true,
     dependencies: { primaryRpc: CFG.mainnet.rpcUrl },
     contracts,
-    principals: [{ agentId: 1, cidValid: false }],
+    principals: [{ agentId: 1, readStatus: "ok", cidValid: false }],
   };
   const bundle = { ...core, exportDigest: computeSubstrateExportDigest(core) };
   const verified = verifySubstrateExport(bundle);

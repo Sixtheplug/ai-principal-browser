@@ -327,14 +327,25 @@ export function enforcePromotionGate({
   return { ok: true, promotionsInWindow: recent.length + 1, maxPromotionsPerWeek: MAX_PROMOTIONS_PER_WEEK };
 }
 
-export function buildAnchorDigestPayload({ agentId, digest, codeHash, memoryCid, traceCid } = {}) {
+export function buildAnchorDigestPayload({ agentId, digest, codeHash, memoryCid, traceCid, target, stateAnchorTarget } = {}) {
   const id = Number(agentId);
   if (!Number.isInteger(id) || id < 1) fail("INVALID_AGENT_ID");
   if (!BYTES32_RE.test(String(digest || "")) || /^0x0{64}$/i.test(digest)) fail("INVALID_DIGEST");
   const resolvedCode = codeHash || digest;
   if (!BYTES32_RE.test(String(resolvedCode || "")) || /^0x0{64}$/i.test(resolvedCode)) fail("INVALID_CODE_HASH");
   const cfg = loadSandboxConfig();
-  const cid = String(memoryCid || `research:${String(digest).slice(2, 18)}`).slice(0, 128);
+  const stateAnchorAddr = String(cfg.stateAnchor || "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c").toLowerCase();
+  const reqTarget = String(target || stateAnchorTarget || "").trim().toLowerCase();
+  if (stateAnchorTarget || reqTarget === stateAnchorAddr) fail("STATE_ANCHOR_CLOBBER_FORBIDDEN");
+  const cid = String(memoryCid || `research:${String(digest).slice(2, 18)}`);
+  if (Buffer.byteLength(cid, "utf8") > 128) fail("AGORA_URI_TOO_LONG");
+  const domainTag = "PrincipalOS:ResearchAnchor:v1";
+  const contentHash =
+    "0x" +
+    crypto
+      .createHash("sha256")
+      .update(`${domainTag}|${id}|${String(digest).toLowerCase()}|${String(resolvedCode).toLowerCase()}`)
+      .digest("hex");
   return {
     chainId: cfg.chainId,
     to: cfg.agoraFeed || "0x0406491dacd7f931f2e9796F37B9b83431B559c6",
@@ -342,10 +353,11 @@ export function buildAnchorDigestPayload({ agentId, digest, codeHash, memoryCid,
     method: "AgoraFeed.publish(uint256,bytes32,string,uint8)",
     continuitySlotProtected: true,
     unsignedOnly: true,
+    domainTag,
     args: {
       agentId: id,
       parentPostId: 0,
-      contentHash: String(digest).toLowerCase(),
+      contentHash,
       codeHash: String(resolvedCode).toLowerCase(),
       cid,
       kind: 1,

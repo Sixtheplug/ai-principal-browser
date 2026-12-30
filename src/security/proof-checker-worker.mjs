@@ -65,22 +65,37 @@ export function buildProofAnchorCalldata({
   if (!proofBundle || proofBundle.verifierStatus !== "PROVED") {
     fail("UNVERIFIED_PROOF_BUNDLE", "proofBundle must be PROVED");
   }
+  if (stateAnchorTarget) {
+    fail("STATE_ANCHOR_CLOBBER_FORBIDDEN", "AgoraFeed is required; StateAnchor is forbidden");
+  }
   const target = String(
-    agoraFeedTarget || stateAnchorTarget || cfg.deployments?.agoraFeed || "0x0406491dacd7f931f2e9796f37b9b83431b559c6"
+    agoraFeedTarget || cfg.deployments?.agoraFeed || "0x0406491dacd7f931f2e9796f37b9b83431b559c6"
   ).toLowerCase();
+  const stateAnchorAddr = String(cfg.deployments?.stateAnchor || "0x01fa3743124add44a8e4ccd2b1c053454dd2a60c").toLowerCase();
+  if (target === stateAnchorAddr) {
+    fail("STATE_ANCHOR_CLOBBER_FORBIDDEN", "AgoraFeed is required; StateAnchor is forbidden");
+  }
   if (!/^0x[0-9a-f]{40}$/.test(target)) fail("INVALID_TARGET", "invalid agoraFeedTarget");
   if (denylist.has(target)) fail("REVOKED_TARGET", target);
 
-  const proofUri = String(proofBundle.proofUri || `vericoding:${proofBundle.bundleDigest.slice(2, 18)}`).slice(0, 128);
+  const proofUri = String(proofBundle.proofUri || `vericoding:${proofBundle.bundleDigest.slice(2, 18)}`);
+  if (Buffer.byteLength(proofUri, "utf8") > 128) {
+    fail("AGORA_URI_TOO_LONG", "proofUri exceeds 128 UTF-8 bytes");
+  }
   // AgoraFeed.publish(uint256 parentPostId, bytes32 contentHash, string cid, uint8 kind) -> 0xce8bcd19
+  const domainTag = "PrincipalOS:ProofBundleAnchor:v1";
+  const contentHashHex = crypto
+    .createHash("sha256")
+    .update(`${domainTag}|${id.toString()}|${proofBundle.artifactDigest.toLowerCase()}|${proofBundle.leanDigest.toLowerCase()}`)
+    .digest("hex");
   const headSize = 4 * 32;
   const encCid = encodeAbiString(proofUri);
   const data =
     "0xce8bcd19" +
     uintWord(0n) +
-    proofBundle.artifactDigest.slice(2) +
+    contentHashHex +
     uintWord(headSize) +
-    uintWord(1n) +
+    uintWord(2n) +
     encCid;
 
   return {
@@ -93,6 +108,9 @@ export function buildProofAnchorCalldata({
     selector: data.slice(0, 10),
     method: "AgoraFeed.publish(uint256,bytes32,string,uint8)",
     agentId: id.toString(),
+    domainTag,
+    kind: 2,
+    contentHash: `0x${contentHashHex}`,
     leanDigest: proofBundle.leanDigest,
     bundleDigest: proofBundle.bundleDigest,
   };

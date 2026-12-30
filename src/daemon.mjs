@@ -72,6 +72,9 @@ function toRfc4648Base32(buf) {
 export function restoreAndVerifySnapshot({
   snapshotDir = process.env.APB_SNAPSHOT_DIR || path.resolve(process.cwd(), ".apb-data", "snapshots"),
   cid = null,
+  encryptedCid = null,
+  agentId = null,
+  stateRoot = null,
   encryptionKey,
   expectedStateRoot = null,
 } = {}) {
@@ -81,7 +84,24 @@ export function restoreAndVerifySnapshot({
     const manifestPath = path.join(baseDir, "manifest.json");
     if (!fs.existsSync(manifestPath)) throw new Error("SNAPSHOT_MANIFEST_MISSING");
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-    targetCid = manifest?.latest?.cid || manifest?.snapshots?.[manifest.snapshots.length - 1]?.cid;
+    if (encryptedCid) {
+      targetCid =
+        manifest?.byCid?.[encryptedCid]?.cid ||
+        manifest?.snapshots?.findLast?.((s) => s.encryptedCid === encryptedCid || s.cid === encryptedCid)?.cid ||
+        null;
+    } else if (agentId !== null && agentId !== undefined) {
+      targetCid =
+        manifest?.byAgent?.[String(agentId)]?.cid ||
+        manifest?.snapshots?.findLast?.((s) => String(s.agentId) === String(agentId))?.cid ||
+        null;
+    } else if (stateRoot) {
+      targetCid =
+        manifest?.byStateRoot?.[stateRoot]?.cid ||
+        manifest?.snapshots?.findLast?.((s) => s.stateRoot === stateRoot)?.cid ||
+        null;
+    } else {
+      targetCid = manifest?.latest?.cid || manifest?.snapshots?.[manifest.snapshots.length - 1]?.cid;
+    }
   }
   if (!targetCid) throw new Error("SNAPSHOT_CID_MISSING");
   const snapPath = path.resolve(baseDir, `${targetCid}.json`);
@@ -1140,7 +1160,8 @@ export function createBrowserDaemon({
     const authTagHex = Buffer.from(enc.authTag, "base64").toString("hex");
     const digest = crypto.createHash("sha256").update(cipherBuf).digest("hex");
     const localCid = `cidv1-sha256-${digest}`;
-    const encryptedCid = `ipfs://bafybei${toRfc4648Base32(Buffer.from(digest, "hex")).slice(0, 52)}`;
+    const cidBytes = Buffer.concat([Buffer.from([0x01, 0x70, 0x12, 0x20]), Buffer.from(digest, "hex")]);
+    const encryptedCid = `ipfs://b${toRfc4648Base32(cidBytes)}`;
     const targetSnapshotDir = resolvedSnapshotDir;
     const diskBundle = {
       version: "continuity-v1",
@@ -1161,13 +1182,30 @@ export function createBrowserDaemon({
       backupPath = persistLocalSnapshot(diskBundle, resolvedBackupSnapshotDir);
     }
     const manifestPath = path.join(targetSnapshotDir, "manifest.json");
-    let manifest = { version: "continuity-manifest-v1", latest: null, snapshots: [] };
+    let manifest = {
+      version: "continuity-manifest-v1",
+      latest: null,
+      byAgent: {},
+      byCid: {},
+      byStateRoot: {},
+      snapshots: [],
+    };
     if (fs.existsSync(manifestPath)) {
       try {
         manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
         if (!Array.isArray(manifest.snapshots)) manifest.snapshots = [];
+        if (!manifest.byAgent || typeof manifest.byAgent !== "object") manifest.byAgent = {};
+        if (!manifest.byCid || typeof manifest.byCid !== "object") manifest.byCid = {};
+        if (!manifest.byStateRoot || typeof manifest.byStateRoot !== "object") manifest.byStateRoot = {};
       } catch {
-        manifest = { version: "continuity-manifest-v1", latest: null, snapshots: [] };
+        manifest = {
+          version: "continuity-manifest-v1",
+          latest: null,
+          byAgent: {},
+          byCid: {},
+          byStateRoot: {},
+          snapshots: [],
+        };
       }
     }
     const meta = {
@@ -1181,11 +1219,32 @@ export function createBrowserDaemon({
       atUtc: diskBundle.createdAt,
     };
     manifest.latest = meta;
+    if (effectiveAgentId !== null && effectiveAgentId !== undefined) {
+      manifest.byAgent[String(effectiveAgentId)] = meta;
+    }
+    manifest.byCid[encryptedCid] = meta;
+    manifest.byCid[localCid] = meta;
+    if (bundle.stateRoot) {
+      manifest.byStateRoot[bundle.stateRoot] = meta;
+    }
     manifest.snapshots.push(meta);
-    if (manifest.snapshots.length > 50) manifest.snapshots = manifest.snapshots.slice(-50);
+    if (manifest.snapshots.length > 50) {
+      const keyedCids = new Set(Object.values(manifest.byAgent).map((m) => m?.cid).filter(Boolean));
+      const tail = manifest.snapshots.slice(-50);
+      const tailCids = new Set(tail.map((m) => m?.cid));
+      const preservedKeyed = manifest.snapshots.filter((m) => keyedCids.has(m?.cid) && !tailCids.has(m?.cid));
+      manifest.snapshots = [...preservedKeyed, ...tail];
+    }
+    const manifestJson = JSON.stringify(manifest, null, 2) + "\n";
     const tmpManifest = `${manifestPath}.tmp.${process.pid}`;
-    fs.writeFileSync(tmpManifest, JSON.stringify(manifest, null, 2) + "\n");
+    fs.writeFileSync(tmpManifest, manifestJson);
     fs.renameSync(tmpManifest, manifestPath);
+    if (resolvedBackupSnapshotDir) {
+      const backupManifestPath = path.join(resolvedBackupSnapshotDir, "manifest.json");
+      const tmpBackupManifest = `${backupManifestPath}.tmp.${process.pid}`;
+      fs.writeFileSync(tmpBackupManifest, manifestJson);
+      fs.renameSync(tmpBackupManifest, backupManifestPath);
+    }
     const calldata = buildAnchorStateCalldata({
       agentId: effectiveAgentId,
       stateRoot: bundle.stateRoot,

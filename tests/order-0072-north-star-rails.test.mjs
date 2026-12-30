@@ -36,7 +36,7 @@ test("ORDER-0072 (#294, #312): proof-checker-worker verifies bundles, blocks sor
     /CHEAT_AXIOM_DETECTED/
   );
   assert.throws(
-    () => buildProofAnchorCalldata({ agentId: 1, proofBundle: bundle, stateAnchorTarget: REVOKED }),
+    () => buildProofAnchorCalldata({ agentId: 1, proofBundle: bundle, agoraFeedTarget: REVOKED }),
     /REVOKED_TARGET/
   );
 });
