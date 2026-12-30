@@ -65,6 +65,11 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xa67a35dbad70b21747fe4774e72661c2dd801d41", // AtomicSubcontractEscrow (ORDER-0071)
     "0xf1f89a3359d2340b2298340f8b16fc9692f567cc", // ExternalGDPAccountant (ORDER-0071)
     "0xf63c3de854ab6f272c17873093a87ce2be8f87a8", // UnderwritingSlashingVault (ORDER-0071)
+    "0x928c3de5a5562596cc49f7622198968a926d692a", // ProofCarryingArtifactRegistry (ORDER-0076)
+    "0x629d35cac62c9be264efb3c5e70343027032ae25", // EvolutionaryArchiveRegistry (ORDER-0076)
+    "0xe5ccb453f8ec06a720ca4d3eaa84b4b85f0f34e2", // ReplicationBountyMarket (ORDER-0076)
+    "0xd4616fae6fbfe0eb0e84fe600b5caef8b4591257", // CloudLabMilestoneEscrow (ORDER-0076)
+    "0x24c53d8810f85e52617b264f426dffb668330c9a", // SovereignIPRoyaltyVault (ORDER-0076)
   ].map((a) => a.toLowerCase())
 );
 
@@ -216,6 +221,11 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xa67a35dbad70b21747fe4774e72661c2dd801d41": new Set(["0x36db6b85", "0x208afd74", "0x5f34dca1", "0x46ffbd65", "0x21a46dd5", "0x4e71d92d"]), // AtomicSubcontractEscrow (ORDER-0071): openJob, bindSubcontracts, bindDownstream, submitDeliverable, settleSubcontract, claim
   "0xf1f89a3359d2340b2298340f8b16fc9692f567cc": new Set(["0x1619b8ea", "0xa7d6333d"]), // ExternalGDPAccountant (ORDER-0071): recordX402Cycle, recordEscrowCycle
   "0xf63c3de854ab6f272c17873093a87ce2be8f87a8": new Set(["0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440", "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180", "0xb8035f15", "0x4f6dc5f4", "0x1a7267ca"]), // UnderwritingSlashingVault (ORDER-0071): stake, unstake, insureJuror, closePolicy, issueJurorBond, repayJurorBond, extendCreditLine, settleCreditLine, reserveCompute, deliverCompute, expireCompute (Governor-only excluded)
+  "0x928c3de5a5562596cc49f7622198968a926d692a": new Set(["0xdb5b79f8", "0x80ae5f13", "0xadde9b7c"]), // ProofCarryingArtifactRegistry (ORDER-0076): registerProofArtifact, attestArtifact, deprecateArtifact
+  "0x629d35cac62c9be264efb3c5e70343027032ae25": new Set(["0xe68f176e", "0xcc14d325"]), // EvolutionaryArchiveRegistry (ORDER-0076): submitCandidate, promoteCandidate
+  "0xe5ccb453f8ec06a720ca4d3eaa84b4b85f0f34e2": new Set(["0xfd37da5a", "0x124fd0f9", "0xa8034036"]), // ReplicationBountyMarket (ORDER-0076): createBounty, submitAndSettleReplication, claimExpiredBounty
+  "0xd4616fae6fbfe0eb0e84fe600b5caef8b4591257": new Set(["0xebc568c0", "0xe6397c8d", "0x2835fbce", "0x126b5d0c"]), // CloudLabMilestoneEscrow (ORDER-0076): createMilestone, submitAssay, settleMilestone, refundExpiredMilestone
+  "0x24c53d8810f85e52617b264f426dffb668330c9a": new Set(["0x12c91432", "0x4d64c8ca", "0xf1147bae"]), // SovereignIPRoyaltyVault (ORDER-0076): registerLicense, payRoyalty, withdrawRoyalty
 };
 
 const NON_WIDENABLE_TARGETS = new Set([
