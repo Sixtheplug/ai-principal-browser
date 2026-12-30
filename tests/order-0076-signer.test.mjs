@@ -11,7 +11,7 @@ const WORKER_PATH = path.resolve(__dirname, "../src/signer/signer-worker.mjs");
 const ORDER_0076_CASES = [
   ["ProofCarryingArtifactRegistry", "0x928c3de5a5562596cc49f7622198968a926d692a", ["0xdb5b79f8", "0x80ae5f13", "0xadde9b7c"]],
   ["EvolutionaryArchiveRegistry", "0x629d35cac62c9be264efb3c5e70343027032ae25", ["0xe68f176e", "0xcc14d325"]],
-  ["ReplicationBountyMarket", "0xe5ccb453f8ec06a720ca4d3eaa84b4b85f0f34e2", ["0xfd37da5a", "0x124fd0f9", "0xa8034036"]],
+  ["ReplicationBountyMarket", "0xe5ccb453f8ec06a720ca4d3eaa84b4b85f0f34e2", ["0xa8034036"]],
   ["CloudLabMilestoneEscrow", "0xd4616fae6fbfe0eb0e84fe600b5caef8b4591257", ["0xebc568c0", "0xe6397c8d", "0x2835fbce", "0x126b5d0c"]],
   ["SovereignIPRoyaltyVault", "0x24c53d8810f85e52617b264f426dffb668330c9a", ["0x12c91432", "0x4d64c8ca", "0xf1147bae"]],
 ];

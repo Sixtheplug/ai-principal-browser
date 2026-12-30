@@ -3835,3 +3835,52 @@ test("ORDER-0075 (#437): signer-worker hard-blocks depositSandbox (0xa06f5174) o
     }
   }
 });
+
+test("ORDER-0078 (#468): signer-worker hard-blocks ReplicationBountyMarket createBounty & submitAndSettleReplication even with WORKER_ALLOWED_SELECTORS", async () => {
+  const { fork } = await import("node:child_process");
+  const { Wallet } = await import("ethers");
+  const wallet = Wallet.createRandom();
+  const BUGGY_BOUNTY = "0xe5ccb453f8ec06a720ca4d3eaa84b4b85f0f34e2";
+  const pad = "00".repeat(32);
+  const child = fork(new URL("../src/signer/signer-worker.mjs", import.meta.url).pathname, [], {
+    env: {
+      ...process.env,
+      AGENT_SIGNER_PRIVATE_KEY: wallet.privateKey,
+      WORKER_ALLOWED_SELECTORS: `${BUGGY_BOUNTY}:0xfd37da5a,${BUGGY_BOUNTY}:0x124fd0f9`,
+    },
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+  });
+  let seq = 0;
+  const send = (msg) =>
+    new Promise((resolve, reject) => {
+      const id = ++seq;
+      const timer = setTimeout(() => reject(new Error("SIGNER_TIMEOUT")), 4000);
+      const onMsg = (resp) => {
+        if (resp?.id !== id) return;
+        clearTimeout(timer);
+        child.off("message", onMsg);
+        resolve(resp);
+      };
+      child.on("message", onMsg);
+      child.send({ ...msg, id });
+    });
+  try {
+    for (const sel of ["0xfd37da5a", "0x124fd0f9"]) {
+      const blocked = await send({
+        type: "sign_and_send",
+        broadcast: false,
+        tx: { to: BUGGY_BOUNTY, data: sel + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+      });
+      assert.equal(blocked.ok, false, `selector ${sel} must be blocked`);
+      assert.match(String(blocked.error || ""), /WORKER_POLICY_SELECTOR_DENIED/);
+    }
+    const refundAllowed = await send({
+      type: "sign_and_send",
+      broadcast: false,
+      tx: { to: BUGGY_BOUNTY, data: "0xa8034036" + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: "100000", maxFeePerGas: "30000000", maxPriorityFeePerGas: "0" },
+    });
+    assert.equal(refundAllowed.ok, true, `claimExpiredBounty 0xa8034036 should remain allowed: ${refundAllowed.error}`);
+  } finally {
+    child.kill("SIGTERM");
+  }
+});
