@@ -25,3 +25,7 @@ npm run glass     # Starts read-only Glass telemetry console on http://127.0.0.1
 - Command: `npm run gateway:compute` (defaults to `SETTLEMENT_MODE=onchain-4663`)
 - Discovery: `GET /.well-known/x402-compute.json`
 - Endpoints: `POST /v1/chat/completions` and `POST /v1/rpc` (`97/3` `USDG` split to `OSTreasuryRouter`)
+
+## Surface Architecture & Canonical URLs
+- Hosted Principal Web surface: `https://www.autonomousprincipal.com/principal-web` (`docs/SURFACE_ARCHITECTURE_AND_URLS.md`)
+- Canonical URLs: `/`, `/principal-os`, `/principal-web`, `/constitution`, `/constitution.md`
