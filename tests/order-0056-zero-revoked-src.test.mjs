@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 
 test("ORDER-0056 (#349): x402-compute-client uses canonical active ERC8004ReputationRegistry & rejects revoked overrides", async () => {
-  assert.equal(REPUTATION_REGISTRY_4663.toLowerCase(), "0xfc5dcd17be494a4c2d48c7c891efbc3b319a8e0a");
+  assert.equal(REPUTATION_REGISTRY_4663.toLowerCase(), "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227");
   await assert.rejects(
     () => defaultFetchDirectory({ reputationAddress: "0xD00442CB25760F23f832C495412a0e58C204f94c" }),
     /REVOKED_REPUTATION_REGISTRY/

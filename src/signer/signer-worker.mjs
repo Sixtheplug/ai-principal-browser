@@ -43,7 +43,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xa9de6799adda97bf948c598e98bbf69216ee1ea5", // ERC8004IdentityRegistry (v3.1.1)
     "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel (v3.1.1 shared template — locked)
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4", // PrincipalOSToken (v3.1.1)
-    "0xfc5dcd17be494a4c2d48c7c891efbc3b319a8e0a", // ERC8004ReputationRegistry (v3.1.2 constructor-wired)
+    "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227", // ERC8004ReputationRegistry (ORDER-0082)
     "0xdbab61109c603435b1c887de2aaeb0744a6c13d9", // Principal #1 patched v3.1.1 kernel clone
     "0x0d7332f39dae3745bc19867e31d7ae024d697581", // Principal #2 patched v3.1.1 kernel clone
     // ORDER-0055/0066/0071 staged promotion: live hardened v3.2 / Phase-3 sidecars plus ResearchSandboxRegistry & Capital Markets Suite (verified 43/43 Chain 4663 bytecode)
@@ -64,7 +64,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xb689d4c948e75bb6b2b479cc3d26927922e27b14", // PnLRevenueSplitter (ORDER-0071)
     "0xa67a35dbad70b21747fe4774e72661c2dd801d41", // AtomicSubcontractEscrow (ORDER-0071)
     "0xf1f89a3359d2340b2298340f8b16fc9692f567cc", // ExternalGDPAccountant (ORDER-0071)
-    "0xf63c3de854ab6f272c17873093a87ce2be8f87a8", // UnderwritingSlashingVault (ORDER-0071)
+    "0xa29d757cbaf4f31cd1f8328b23fc63354af3cb07", // UnderwritingSlashingVault (ORDER-0082)
     "0x928c3de5a5562596cc49f7622198968a926d692a", // ProofCarryingArtifactRegistry (ORDER-0076)
     "0x629d35cac62c9be264efb3c5e70343027032ae25", // EvolutionaryArchiveRegistry (ORDER-0076)
     "0xe5ccb453f8ec06a720ca4d3eaa84b4b85f0f34e2", // ReplicationBountyMarket (retired ORDER-0076 — claimExpiredBounty refund only)
@@ -200,7 +200,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xa9de6799adda97bf948c598e98bbf69216ee1ea5": new Set(["0xa786b570", "0x8351f199"]), // ERC8004IdentityRegistry v3.1.1
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39": new Set(), // PrincipalRiskKernel v3.1.1 shared template (locked — no direct writes)
   "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4": new Set(["0xa9059cbb", "0x095ea7b3"]), // PrincipalOSToken v3.1.1: transfer, approve
-  "0xfc5dcd17be494a4c2d48c7c891efbc3b319a8e0a": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry v3.1.2: postFeedback only
+  "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry (ORDER-0082): postFeedback only
   "0xdbab61109c603435b1c887de2aaeb0744a6c13d9": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #1 patched v3.1.1 clone: commitAuditRoot, depositLighterMargin
   "0x0d7332f39dae3745bc19867e31d7ae024d697581": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #2 patched v3.1.1 clone: commitAuditRoot, depositLighterMargin
   // ORDER-0055 staged promotion: minimal explicit 4-byte selectors for 13 live hardened v3.2 / Phase-3 sidecars
@@ -221,7 +221,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xb689d4c948e75bb6b2b479cc3d26927922e27b14": new Set(["0x85020be2", "0xa0672e80", "0x5a6bd7a7", "0x90d50972", "0x4e71d92d"]), // PnLRevenueSplitter (ORDER-0071): createVault, depositEquity, realizePnL, withdrawEquity, claim (Governor setKernelApproved 0x10c1964b excluded)
   "0xa67a35dbad70b21747fe4774e72661c2dd801d41": new Set(["0x36db6b85", "0x208afd74", "0x5f34dca1", "0x46ffbd65", "0x21a46dd5", "0x4e71d92d"]), // AtomicSubcontractEscrow (ORDER-0071): openJob, bindSubcontracts, bindDownstream, submitDeliverable, settleSubcontract, claim
   "0xf1f89a3359d2340b2298340f8b16fc9692f567cc": new Set(["0x1619b8ea", "0xa7d6333d"]), // ExternalGDPAccountant (ORDER-0071): recordX402Cycle, recordEscrowCycle
-  "0xf63c3de854ab6f272c17873093a87ce2be8f87a8": new Set(["0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440", "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180", "0xb8035f15", "0x4f6dc5f4", "0x1a7267ca"]), // UnderwritingSlashingVault (ORDER-0071): stake, unstake, insureJuror, closePolicy, issueJurorBond, repayJurorBond, extendCreditLine, settleCreditLine, reserveCompute, deliverCompute, expireCompute (Governor-only excluded)
+  "0xa29d757cbaf4f31cd1f8328b23fc63354af3cb07": new Set(["0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440", "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180", "0xb8035f15", "0x4f6dc5f4", "0x1a7267ca"]), // UnderwritingSlashingVault (ORDER-0082): stake, unstake, insureJuror, closePolicy, issueJurorBond, repayJurorBond, extendCreditLine, settleCreditLine, reserveCompute, deliverCompute, expireCompute (Governor-only excluded)
   "0x928c3de5a5562596cc49f7622198968a926d692a": new Set(["0xdb5b79f8", "0x80ae5f13", "0xadde9b7c"]), // ProofCarryingArtifactRegistry (ORDER-0076): registerProofArtifact, attestArtifact, deprecateArtifact
   "0x629d35cac62c9be264efb3c5e70343027032ae25": new Set(["0xe68f176e", "0xcc14d325"]), // EvolutionaryArchiveRegistry (ORDER-0076): submitCandidate, promoteCandidate
   "0xe5ccb453f8ec06a720ca4d3eaa84b4b85f0f34e2": new Set(["0xa8034036"]), // ReplicationBountyMarket (retired ORDER-0076): claimExpiredBounty ONLY; createBounty & submitAndSettleReplication blocked (#468)

@@ -9,7 +9,7 @@ const BURN_ADDRESS = "0x" + "0".repeat(36) + "dead";
 
 export const SWARM_ANCHORS_4663 = Object.freeze({
   serviceDirectory: "0x6C4FCd4C8f0cD0646567154A10296670fff65E22",
-  reputationRegistry: "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
+  reputationRegistry: "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227",
   x402SettlementProofDriver: "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
   stateAnchor: "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C",
   osTreasuryRouter: "0x18A0a42E554877602606c981F466E72919F1B072",
