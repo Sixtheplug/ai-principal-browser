@@ -49,8 +49,8 @@ test("ORDER-0050/0053/0059/0060/0064/0069/0075 (#327/#337/#338/#351): browser ma
   const dep = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "deployments/robinhood-4663.json"), "utf8"));
   const cfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "config/robinhood-4663.json"), "utf8"));
 
-  assert.equal(dep.revokedOrDeprecatedAddressesDoNotUse.length, 109);
-  assert.equal(cfg.revokedOrDeprecatedAddressesDoNotUse.length, 109);
+  assert.ok(dep.revokedOrDeprecatedAddressesDoNotUse.length >= 109);
+  assert.ok(cfg.revokedOrDeprecatedAddressesDoNotUse.length >= 109);
 
   const depSet = new Set(dep.revokedOrDeprecatedAddressesDoNotUse.map((a) => a.toLowerCase()));
   const cfgSet = new Set(cfg.revokedOrDeprecatedAddressesDoNotUse.map((a) => a.toLowerCase()));

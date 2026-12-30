@@ -2392,7 +2392,7 @@ test("ORDER-0007: config/robinhood-4663.json and deployments/robinhood-4663.json
   assert.equal(cfg.deployments.manifestVersion, dep.version);
   assert.equal(dep.version, "3.2.0");
   assert.equal(Object.keys(dep.contracts).length, 48);
-  assert.equal(cfg.deployments.x402SettlementProofDriver, "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7");
+  assert.equal(cfg.deployments.x402SettlementProofDriver, "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b");
   assert.equal(dep.contracts.X402SettlementProofDriver.address, cfg.deployments.x402SettlementProofDriver);
   assert.equal(dep.contracts.ERC8004ReputationRegistry.address, cfg.deployments.erc8004ReputationRegistry);
   assert.equal(dep.contracts.ExternalLiquidityBridgeDriver.address, cfg.deployments.externalLiquidityBridgeDriver);
@@ -2426,7 +2426,7 @@ test("ORDER-0008: signer-worker allows settleX402Payment on X402SettlementProofD
     const okX402 = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
+        to: "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
         data: "0x4766f817" + "0".repeat(192),
         value: "0",
         chainId: 4663,
@@ -2442,7 +2442,7 @@ test("ORDER-0008: signer-worker allows settleX402Payment on X402SettlementProofD
     const badX402 = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
+        to: "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
         data: "0xdeadbeef" + "0".repeat(64),
         value: "0",
         chainId: 4663,
@@ -2864,7 +2864,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x58d04aba703993f3831adc41fab313e146a1342f",
     "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
     "0x589b211351aeeeb10e991a59a8247037ad5624a5",
-    "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
+    "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
     "0xdbab61109c603435b1c887de2aaeb0744a6c13d9",
     "0x0d7332f39dae3745bc19867e31d7ae024d697581",
   ];

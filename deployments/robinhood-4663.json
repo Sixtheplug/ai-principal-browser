@@ -324,16 +324,17 @@
     },
     "X402SettlementProofDriver": {
       "name": "X402SettlementProofDriver",
-      "address": "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
-      "txHash": "0xead99f76401732e1390971e38ac2850f7a0fb8905f62c263bf34e616b967fb05",
-      "blockNumber": 147331141,
-      "gasUsed": "488111",
-      "deployedBytes": 1994,
+      "address": "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
+      "txHash": "0x94416ee60c0b99cb035dbd5669b92b76ad762e07ae737210a3a88aa791455b7d",
+      "blockNumber": 149786024,
+      "gasUsed": "555632",
+      "deployedBytes": 2296,
       "promotedFrom": "v3.1.1",
       "usdg": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
       "osTreasury": "0x18A0a42E554877602606c981F466E72919F1B072",
       "originVersion": "v3.1.2",
-      "replacesV311": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069"
+      "replacesV311": "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069",
+      "syncedOrder": "ORDER-0078"
     },
     "AgentReferralRouter": {
       "contract": "AgentReferralRouter",
@@ -353,23 +354,23 @@
     },
     "EscrowArbitrator": {
       "contract": "EscrowArbitrator",
-      "address": "0xD3819Bc38115cE348A7c72C55341E9A436406b5c",
-      "txHash": "0x44fc1a1c8576609175353b233f429e8f27d1aa78b6881ee008f430cd79533d6f",
-      "blockNumber": 149350564,
-      "gasUsed": "922439",
+      "address": "0xF2d1a7b4410c8701CD2E113C2BB065DA66Bed124",
+      "txHash": "0x3924fff21adac9df7602b3ad0fa7d8c74e15b3c733ee7b79954f300af17c3a73",
+      "blockNumber": 149785949,
+      "gasUsed": "1053106",
       "status": 1,
-      "deployedBytes": 4352,
-      "syncedOrder": "ORDER-0075"
+      "deployedBytes": 4475,
+      "syncedOrder": "ORDER-0078"
     },
     "TaskOrderbook": {
       "contract": "TaskOrderbook",
-      "address": "0x6430EE01B32aa9a5F8af69Ef813D387859F69FC2",
-      "txHash": "0x5cbc2c9579eec8513c6e579cf7129ebf2747a9fbdfe8a9b51e56450508b44eb9",
-      "blockNumber": 149350603,
-      "gasUsed": "859229",
+      "address": "0x056E91688BbF101aafcD9FdaB6e13f83B40dbC6D",
+      "txHash": "0xc686864011e8398ffe0df61728c73e0eb64a6dd07ce0a74287ebc59acfdd1130",
+      "blockNumber": 149785989,
+      "gasUsed": "1065608",
       "status": 1,
-      "deployedBytes": 4546,
-      "syncedOrder": "ORDER-0075"
+      "deployedBytes": 4648,
+      "syncedOrder": "ORDER-0078"
     },
     "PolicyModuleFactory": {
       "contract": "PolicyModuleFactory",
@@ -539,12 +540,13 @@
     "ReplicationBountyMarket": {
       "name": "ReplicationBountyMarket",
       "phase": "v3.2-order-0076",
-      "address": "0xe5Ccb453f8eC06A720cA4d3EAA84B4b85f0f34E2",
-      "txHash": "0x0a750ac25c26063617d591867448d3115088d3e06d0d388c5f29734188479bfd",
-      "blockNumber": 149436803,
-      "gasUsed": "811132",
-      "deployedBytes": 3373,
-      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b"
+      "address": "0x3584655750BCf39D155C82380b6b8186C1ec0436",
+      "txHash": "0xca832295e75598f38f73569a67201c0d88dd1d8c588747a5ba745aba2a8d06e5",
+      "blockNumber": 149785907,
+      "gasUsed": "797827",
+      "deployedBytes": 3297,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
+      "syncedOrder": "ORDER-0078"
     },
     "CloudLabMilestoneEscrow": {
       "name": "CloudLabMilestoneEscrow",
@@ -849,7 +851,7 @@
       "activeReputationRegistry": "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
       "activeIdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
       "escrowDriverV2": "0x58d04ABa703993f3831adC41FAB313E146a1342F",
-      "x402ProofDriver": "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
+      "x402ProofDriver": "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
       "mismatchDetected": false,
       "status": "LIVE_AND_WIRED_ON_4663"
     }
@@ -963,7 +965,11 @@
     "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E",
     "0xCb2934AcE0ABd4e32C1ABeA39B06aC8D09aF839d",
     "0x6Fb1e6E54aB7742022eC0E412746a412ABC485e9",
-    "0xBC6b81767e561a82a444E31c508A385b996ee679"
+    "0xBC6b81767e561a82a444E31c508A385b996ee679",
+    "0xe5Ccb453f8eC06A720cA4d3EAA84B4b85f0f34E2",
+    "0xD3819Bc38115cE348A7c72C55341E9A436406b5c",
+    "0x6430EE01B32aa9a5F8af69Ef813D387859F69FC2",
+    "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {

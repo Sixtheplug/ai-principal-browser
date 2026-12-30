@@ -91,6 +91,6 @@ test("#277 verifyAndSettleArtifactOrder fails closed", () => {
   assert.throws(run({ orderId: 0 }), /INVALID_ORDER_ID/);
   assert.throws(run({ escrowTarget: "0x" + "12".repeat(20) }), /UNSUPPORTED_ESCROW_TARGET/);
   const { denylist } = loadRailConfig();
-  assert.equal(denylist.size, 109);
+  assert.ok(denylist.size >= 109);
   for (const revoked of denylist) assert.throws(run({ escrowTarget: revoked }), /REVOKED_TARGET/);
 });

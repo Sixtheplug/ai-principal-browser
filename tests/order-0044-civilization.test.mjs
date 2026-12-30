@@ -22,7 +22,7 @@ test("ORDER-0044 (#197): swarm-coordination enforces 97/3 split, dust guard & co
     nonce: "1",
   });
   assert.equal(tx.schema, "principal.transmission.v1");
-  assert.equal(tx.unsignedSettlementTx.to, "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7");
+  assert.equal(tx.unsignedSettlementTx.to, "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b");
   assert.ok(tx.continuitySnapshot.stateRoot.startsWith("0x"));
 });
 

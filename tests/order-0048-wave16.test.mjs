@@ -35,9 +35,9 @@ test("ORDER-0048 (#317): browser deployments/robinhood-4663.json matches verifie
   assert.equal(dep.contracts.DriverPackageStore.blockNumber, 147331034);
   assert.equal(dep.contracts.DriverPackageStore.gasUsed, "1478168");
 
-  assert.equal(dep.contracts.X402SettlementProofDriver.txHash, "0xead99f76401732e1390971e38ac2850f7a0fb8905f62c263bf34e616b967fb05");
-  assert.equal(dep.contracts.X402SettlementProofDriver.blockNumber, 147331141);
-  assert.equal(dep.contracts.X402SettlementProofDriver.gasUsed, "488111");
+  assert.equal(dep.contracts.X402SettlementProofDriver.txHash, "0x94416ee60c0b99cb035dbd5669b92b76ad762e07ae737210a3a88aa791455b7d");
+  assert.equal(dep.contracts.X402SettlementProofDriver.blockNumber, 149786024);
+  assert.equal(dep.contracts.X402SettlementProofDriver.gasUsed, "555632");
 
   const revoked = new Set(dep.revokedOrDeprecatedAddressesDoNotUse.map((x) => String(typeof x === "string" ? x : x.address).toLowerCase()));
   assert.equal(revoked.has("0xa1259cf8e2160a84712c3568bc88f12a22893d48"), true);
