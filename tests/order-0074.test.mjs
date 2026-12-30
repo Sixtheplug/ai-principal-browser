@@ -18,6 +18,7 @@ test("ORDER-0074 (#438): proof and research anchor builders protect StateAnchor 
     specAssertions: ["assert!(true)"],
     leanOutput: "theorem ok : True := trivial",
     proofUri: "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi",
+    verifierRunner: async () => ({ verified: true }),
   });
   const proofTx = buildProofAnchorCalldata({ agentId: 1, proofBundle: bundle });
   assert.equal(proofTx.continuitySlotProtected, true);

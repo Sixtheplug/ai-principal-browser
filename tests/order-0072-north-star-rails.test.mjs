@@ -20,6 +20,7 @@ test("ORDER-0072 (#294, #312): proof-checker-worker verifies bundles, blocks sor
     specAssertions: ["fee <= amount"],
     leanOutput: "theorem fee_bounds : fee <= amount := by omega\n-- QED",
     proofUri: "ipfs://QmProof123",
+    verifierRunner: async () => ({ verified: true }),
   });
   assert.equal(bundle.verifierStatus, "PROVED");
   assert.match(bundle.artifactDigest, /^0x[0-9a-f]{64}$/);

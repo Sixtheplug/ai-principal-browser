@@ -32,14 +32,29 @@ export async function verifyProofBundle({
   if (!leanText.trim()) fail("EMPTY_LEAN_OUTPUT", "leanOutput is required");
   if (CHEAT_RE.test(leanText)) fail("CHEAT_AXIOM_DETECTED", "sorry/admit/axiom is forbidden");
 
-  if (typeof verifierRunner === "function") {
-    const res = await verifierRunner({ artifactSource: src, specAssertions, leanOutput: leanText });
-    if (!res || res.ok !== true) fail("UNVERIFIED_PROOF_BUNDLE", res?.reason || "verifierRunner rejected bundle");
-  }
-
   const artifactDigest = sha256Hex(src);
   const leanDigest = sha256Hex(leanText);
   const bundleDigest = sha256Hex(JSON.stringify({ artifactDigest, leanDigest, specAssertions }));
+
+  if (typeof verifierRunner !== "function") {
+    return {
+      ok: false,
+      verifierStatus: "UNVERIFIED",
+      code: "VERIFIER_NOT_CONFIGURED",
+      reason: "no Lean 4 / Z3 verifierRunner configured",
+      artifactDigest,
+      leanDigest,
+      bundleDigest,
+      proofUri: String(proofUri),
+      assertionCount: specAssertions.length,
+    };
+  }
+
+  const res = await verifierRunner({ artifactSource: src, specAssertions, leanOutput: leanText });
+  if (!res || res.verified !== true) {
+    fail("UNVERIFIED_PROOF_BUNDLE", res?.reason || "verifierRunner rejected bundle");
+  }
+
   return {
     ok: true,
     verifierStatus: "PROVED",
@@ -48,6 +63,22 @@ export async function verifyProofBundle({
     bundleDigest,
     proofUri: String(proofUri),
     assertionCount: specAssertions.length,
+  };
+}
+
+export function gateExtensionPromotion(input = {}) {
+  const bundle = input?.proofBundle ?? input;
+  if (!bundle || bundle.ok !== true || bundle.verifierStatus !== "PROVED") {
+    fail(
+      "UNVERIFIED_PROOF_BUNDLE",
+      `extension promotion requires verifierStatus === 'PROVED' (got ${bundle?.verifierStatus || "NONE"})`
+    );
+  }
+  return {
+    ok: true,
+    promoted: true,
+    verifierStatus: "PROVED",
+    bundleDigest: bundle.bundleDigest,
   };
 }
 

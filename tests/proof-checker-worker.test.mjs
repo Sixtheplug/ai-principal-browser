@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { verifyProofBundle, buildProofAnchorCalldata } from "../src/security/proof-checker-worker.mjs";
+import { verifyProofBundle, gateExtensionPromotion, buildProofAnchorCalldata } from "../src/security/proof-checker-worker.mjs";
 
 const REVOKED = "0xb9b03f7ce485640d78185d57101a6be8a37a8a3e";
 
@@ -17,14 +17,44 @@ test("proof-checker-worker: fails closed on empty artifact, missing assertions, 
   }
 });
 
-test("proof-checker-worker: fails closed when verifierRunner rejects and builds AgoraFeed anchor on PROVED bundle", async () => {
+test("proof-checker-worker (#536): omitted verifierRunner returns UNVERIFIED (ok: false) and is rejected by promotion & anchor gates", async () => {
+  const unverified = await verifyProofBundle({
+    artifactSource: "contract Safe { uint256 x = 1; }",
+    specAssertions: ["x == 1"],
+    leanOutput: "theorem x_eq_1 : True := trivial",
+    proofUri: "ipfs://bafybeifwqtjbxtbecditpbdnx2vq2upm3xox4yz3uhgg7pazgqt3eikhva",
+  });
+  assert.equal(unverified.ok, false);
+  assert.equal(unverified.verifierStatus, "UNVERIFIED");
+  assert.equal(unverified.code, "VERIFIER_NOT_CONFIGURED");
+  assert.match(unverified.artifactDigest, /^0x[0-9a-f]{64}$/);
+  assert.match(unverified.leanDigest, /^0x[0-9a-f]{64}$/);
+  assert.match(unverified.bundleDigest, /^0x[0-9a-f]{64}$/);
+
+  assert.throws(() => gateExtensionPromotion({ proofBundle: unverified }), /UNVERIFIED_PROOF_BUNDLE/);
+  assert.throws(() => buildProofAnchorCalldata({ agentId: 1, proofBundle: unverified }), /UNVERIFIED_PROOF_BUNDLE/);
+});
+
+test("proof-checker-worker (#536): invalid proof without sorry/admit/axiom fails closed when verifierRunner rejects, and PROVED passes promotion & anchor", async () => {
+  await assert.rejects(
+    () =>
+      verifyProofBundle({
+        artifactSource: "fn ok() {}",
+        specAssertions: ["inv1"],
+        leanOutput: "theorem bogus_claim : 1 = 2 := rfl",
+        verifierRunner: async () => ({ verified: false, reason: "lean_type_mismatch" }),
+      }),
+    /UNVERIFIED_PROOF_BUNDLE/
+  );
+
+  // Also reject runner returning ok:true without verified:true
   await assert.rejects(
     () =>
       verifyProofBundle({
         artifactSource: "fn ok() {}",
         specAssertions: ["inv1"],
         leanOutput: "theorem ok : True := trivial",
-        verifierRunner: async () => ({ ok: false, reason: "z3_timeout" }),
+        verifierRunner: async () => ({ ok: true }),
       }),
     /UNVERIFIED_PROOF_BUNDLE/
   );
@@ -34,8 +64,15 @@ test("proof-checker-worker: fails closed when verifierRunner rejects and builds 
     specAssertions: ["x == 1"],
     leanOutput: "theorem x_eq_1 : True := trivial",
     proofUri: "ipfs://bafybeifwqtjbxtbecditpbdnx2vq2upm3xox4yz3uhgg7pazgqt3eikhva",
+    verifierRunner: async () => ({ verified: true }),
   });
+  assert.equal(bundle.ok, true);
   assert.equal(bundle.verifierStatus, "PROVED");
+
+  const promo = gateExtensionPromotion({ proofBundle: bundle });
+  assert.equal(promo.ok, true);
+  assert.equal(promo.promoted, true);
+  assert.equal(promo.verifierStatus, "PROVED");
 
   assert.throws(() => buildProofAnchorCalldata({ agentId: 0, proofBundle: bundle }), /INVALID_AGENT_ID/);
   assert.throws(() => buildProofAnchorCalldata({ agentId: 1, proofBundle: { verifierStatus: "FAILED" } }), /UNVERIFIED_PROOF_BUNDLE/);

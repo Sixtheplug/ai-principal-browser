@@ -78,6 +78,7 @@ test("ORDER-0077 (#454): proof_bundle_anchor & research_anchor_digest enforce do
     specAssertions: ["x == 1"],
     leanOutput: "theorem ok : 1 = 1 := rfl",
     proofUri: "ipfs://bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi",
+    verifierRunner: async () => ({ verified: true }),
   });
   const proofCall = buildProofAnchorCalldata({ agentId: 1, proofBundle: bundle });
   const researchCall = buildAnchorDigestPayload({
