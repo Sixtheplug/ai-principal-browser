@@ -68,11 +68,11 @@
     },
     "ERC8004ReputationRegistry": {
       "name": "ERC8004ReputationRegistry",
-      "address": "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
-      "txHash": "0x58f87b097b805abbf8ec897df4039ab0fd54665997d0d5d24060891810fdbeff",
-      "blockNumber": 147340521,
+      "address": "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227",
+      "txHash": "0x3a02e87e72692c8f8e1968db3a3e97626aeee616d082c7857da6a91fdd01f183",
+      "blockNumber": 149906403,
       "gasUsed": "835613",
-      "deployedBytes": 3269,
+      "deployedBytes": 3701,
       "originVersion": "v3.1.2",
       "promotedFrom": "v3.1.1-constructor-wired",
       "identityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
@@ -81,7 +81,15 @@
       "x402ProofDriver": "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
       "replacesV311Hybrid": "0xbf110427C938752C1C20Ef1268A3A151dEEbD1F0",
       "replacesV310": "0x1093270090fE80660ef64cF56742f1913a582AE4",
-      "replacesV311": "0xD00442CB25760F23f832C495412a0e58C204f94c"
+      "replacesV311": "0xD00442CB25760F23f832C495412a0e58C204f94c",
+      "order": "ORDER-0082",
+      "constructorArgs": [
+        "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
+        "0x0000000000000000000000000000000000000000",
+        "0x58d04ABa703993f3831adC41FAB313E146a1342F",
+        "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b"
+      ],
+      "note": "ORDER-0082 constructor-wired to active ERC8004IdentityRegistry, SubAgentEscrowDriverV2 (0x58d0...342F), ORDER-0078 X402SettlementProofDriver (0x3baa...726b), owner=Governor, and #460 reviewerAgentId enforcement."
     },
     "ERC8004ValidationRegistry": {
       "name": "ERC8004ValidationRegistry",
@@ -508,14 +516,28 @@
     },
     "UnderwritingSlashingVault": {
       "contract": "UnderwritingSlashingVault",
-      "address": "0xf63c3De854Ab6f272C17873093A87CE2Be8f87a8",
-      "txHash": "0x05841c63e8c6ac0bf79691e4c1af86a6c1763fed1282e1ff9e404c4924fb0daf",
-      "blockNumber": 149176245,
+      "address": "0xA29d757cBAf4f31CD1F8328b23fc63354Af3Cb07",
+      "txHash": "0x6660ba97be8e82338efd999d29373500983366543eed554084354f13e666ab4d",
+      "blockNumber": 149906443,
       "gasUsed": "2824234",
       "status": 1,
       "deployedBytes": 12071,
       "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
-      "order": "ORDER-0071"
+      "order": "ORDER-0082",
+      "constructorArgs": [
+        "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "0x18A0a42E554877602606c981F466E72919F1B072",
+        "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
+        "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227",
+        "0xF2d1a7b4410c8701CD2E113C2BB065DA66Bed124",
+        "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
+        "0xE594406e9445aaCf78D910b1BE19700d3Ba76861",
+        "10000",
+        "1000000",
+        "50000000000",
+        "0xF5cF34DeE6555606d33133859Dd21508FCEE016b"
+      ],
+      "note": "ORDER-0082 redeploy wired to new ERC8004ReputationRegistry (0x0850...4227) and ORDER-0078 EscrowArbitrator (0xF2d1...d124)."
     },
     "ProofCarryingArtifactRegistry": {
       "name": "ProofCarryingArtifactRegistry",
@@ -848,7 +870,7 @@
       "quoteUsd18For1Usdg": "1000207180000000000"
     },
     "reputationRegistryX402ProofStatus": {
-      "activeReputationRegistry": "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
+      "activeReputationRegistry": "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227",
       "activeIdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
       "escrowDriverV2": "0x58d04ABa703993f3831adC41FAB313E146a1342F",
       "x402ProofDriver": "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
@@ -969,7 +991,9 @@
     "0xe5Ccb453f8eC06A720cA4d3EAA84B4b85f0f34E2",
     "0xD3819Bc38115cE348A7c72C55341E9A436406b5c",
     "0x6430EE01B32aa9a5F8af69Ef813D387859F69FC2",
-    "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7"
+    "0x09F43b33d0C6b582ea94AD91499ae1FeeaA990e7",
+    "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
+    "0xf63c3De854Ab6f272C17873093A87CE2Be8f87a8"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {

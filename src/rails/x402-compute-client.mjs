@@ -188,7 +188,7 @@ export const SERVICE_DIRECTORY_4663 = "0x6C4FCd4C8f0cD0646567154A10296670fff65E2
 export const REPUTATION_REGISTRY_4663 =
   _MANIFEST?.contracts?.ERC8004ReputationRegistry?.address ||
   _MANIFEST?.readOnlyAudit?.reputationRegistryX402ProofStatus?.activeReputationRegistry ||
-  "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a";
+  "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227";
 export const DEFAULT_RPC_4663 = "https://rpc.mainnet.chain.robinhood.com";
 export const DEFAULT_X402_DIRECTORY_URL = "https://www.autonomousprincipal.com/api/x402";
 

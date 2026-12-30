@@ -2295,7 +2295,7 @@ test("ORDER-0005: v3.1.1-hybrid config parity & Glass UI workLoop / stateSync pa
   assert.equal(cfg.deployments.manifestVersion, "3.2.0");
   assert.equal(cfg.deployments.externalLiquidityBridgeDriver, "0x941BDD1AA614DA9485E6236F6233232f73058614");
   assert.equal(cfg.deployments.subAgentEscrowDriverV2, "0x58d04ABa703993f3831adC41FAB313E146a1342F");
-  assert.equal(cfg.deployments.erc8004ReputationRegistry, "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a");
+  assert.equal(cfg.deployments.erc8004ReputationRegistry, "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227");
   assert.equal(cfg.deployments.teeAttestationValidator, "0x589b211351AEEeb10e991a59a8247037Ad5624a5");
 
   const html = fs.readFileSync(new URL("../public/index.html", import.meta.url), "utf8");
@@ -2332,7 +2332,7 @@ test("ORDER-0006: signer-worker allows 4 promoted v3.1.1 drop-ins with valid sel
     const validCalls = [
       ["0x941BDD1AA614DA9485E6236F6233232f73058614", "0xca8d8681" + "0".repeat(128)],
       ["0x58d04ABa703993f3831adC41FAB313E146a1342F", "0xfabcecac" + "0".repeat(128)],
-      ["0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", "0x0e4603b8" + "0".repeat(128)],
+      ["0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227", "0x0e4603b8" + "0".repeat(128)],
       ["0x589b211351AEEeb10e991a59a8247037Ad5624a5", "0x980dbf03" + "0".repeat(128)],
     ];
     for (const [to, data] of validCalls) {
@@ -2862,7 +2862,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x6C4FCd4C8f0cD0646567154A10296670fff65E22",
     "0x941bdd1aa614da9485e6236f6233232f73058614",
     "0x58d04aba703993f3831adc41fab313e146a1342f",
-    "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
+    "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227",
     "0x589b211351aeeeb10e991a59a8247037ad5624a5",
     "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
     "0xdbab61109c603435b1c887de2aaeb0744a6c13d9",
@@ -2901,7 +2901,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     const okRep = await sendWorker({
       type: "sign_and_send",
       tx: {
-        to: "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a",
+        to: "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227",
         data: "0x0e4603b8" + "0".repeat(128),
         value: "0",
         chainId: 4663,
@@ -3133,7 +3133,7 @@ test("ORDER-0021: signer-worker pure v3.1.1 cutover — 0xdeadbeef fail-closed a
     // 4) Active v3.1.1 ERC8004ReputationRegistry (0xD004...f94c) allows postFeedback (0x0e4603b8)
     const repOk = await send({
       type: "sign_and_send",
-      tx: { to: "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", data: "0x0e4603b8" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      tx: { to: "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227", data: "0x0e4603b8" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
       broadcast: false,
     });
     assert.equal(repOk.ok, true, `Expected allow for postFeedback on 0xD004...f94c, got ${repOk.error}`);
@@ -3221,7 +3221,7 @@ test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks w
         "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39:0xdeadbeef", // locked v3.1.1 template — MUST be ignored
         "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad:0xdeadbeef", // locked v3.1.0 template — MUST be ignored
         "0x6ebe09b4deb346403d2e40245087c4fdbe2e77d2:0xdeadbeef", // view-only DCAP verifier — MUST be ignored
-        "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a:0x12345678", // valid target-scoped override on writable target
+        "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227:0x12345678", // valid target-scoped override on writable target
       ].join(","),
     },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -3245,7 +3245,7 @@ test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks w
     for (const to of [
       "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39", // locked v3.1.1 template
       "0x6ebe09b4deB346403D2E40245087C4FDbE2E77D2", // view-only DCAP verifier
-      "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", // writable target must NOT get bare 0xdeadbeef
+      "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227", // writable target must NOT get bare 0xdeadbeef
       "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", // USDG must NOT get bare 0xdeadbeef
     ]) {
       const r = await send({
@@ -3260,7 +3260,7 @@ test("ORDER-0024: signer-worker rejects bare WORKER_ALLOWED_SELECTORS & blocks w
     // Valid target-scoped override on writable target still succeeds
     const scopedOk = await send({
       type: "sign_and_send",
-      tx: { to: "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a", data: "0x12345678" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
+      tx: { to: "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227", data: "0x12345678" + "00".repeat(32), value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
       broadcast: false,
     });
     assert.equal(scopedOk.ok, true, `Expected scoped override allow, got ${scopedOk.error}`);

@@ -13,7 +13,7 @@ const POLICY_MOD = "0x847fc435f289648fd2E708c89A73aFdf533D52e4";
 const PURGED_DPS = "0x9f4F11C5c803380A9a4946E6eaA27F5f92c282D6";
 const PURGED_X402 = "0x2A95107D2cc16F9D52F0C6D7BA40eb10A096C069";
 const PURGED_REP = "0xD00442CB25760F23f832C495412a0e58C204f94c";
-const ACTIVE_REP = "0xfC5dCD17be494A4C2d48c7C891efbC3b319a8E0a";
+const ACTIVE_REP = "0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227";
 
 test("ORDER-0047 (#291): signer-worker blocks env-override widening of read-only & purged targets", async () => {
   const wallet = Wallet.createRandom();
