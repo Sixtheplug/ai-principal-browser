@@ -515,6 +515,56 @@
       "deployedBytes": 12071,
       "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
       "order": "ORDER-0071"
+    },
+    "ProofCarryingArtifactRegistry": {
+      "name": "ProofCarryingArtifactRegistry",
+      "phase": "v3.2-order-0076",
+      "address": "0x928c3de5a5562596cC49f7622198968a926D692A",
+      "txHash": "0xebf5e9d3821ef1a7ce0b73a2cdb92f7df2b1017beefa6386acb1aa0b0a22798d",
+      "blockNumber": 149436725,
+      "gasUsed": "892981",
+      "deployedBytes": 3853,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b"
+    },
+    "EvolutionaryArchiveRegistry": {
+      "name": "EvolutionaryArchiveRegistry",
+      "phase": "v3.2-order-0076",
+      "address": "0x629D35cAc62c9be264EfB3C5e70343027032AE25",
+      "txHash": "0x709344916a161d6beea2bb18d867f10219303d08c9d14ca5b247b313a9b04b18",
+      "blockNumber": 149436764,
+      "gasUsed": "529729",
+      "deployedBytes": 2177,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b"
+    },
+    "ReplicationBountyMarket": {
+      "name": "ReplicationBountyMarket",
+      "phase": "v3.2-order-0076",
+      "address": "0xe5Ccb453f8eC06A720cA4d3EAA84B4b85f0f34E2",
+      "txHash": "0x0a750ac25c26063617d591867448d3115088d3e06d0d388c5f29734188479bfd",
+      "blockNumber": 149436803,
+      "gasUsed": "811132",
+      "deployedBytes": 3373,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b"
+    },
+    "CloudLabMilestoneEscrow": {
+      "name": "CloudLabMilestoneEscrow",
+      "phase": "v3.2-order-0076",
+      "address": "0xd4616faE6FBFE0eb0E84FE600B5cAEf8B4591257",
+      "txHash": "0xc6502c3917f6d69d65c262ab45d8b5b8c10b072241233054ef4025a125381173",
+      "blockNumber": 149436844,
+      "gasUsed": "824833",
+      "deployedBytes": 3441,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b"
+    },
+    "SovereignIPRoyaltyVault": {
+      "name": "SovereignIPRoyaltyVault",
+      "phase": "v3.2-order-0076",
+      "address": "0x24C53d8810F85e52617b264F426DFfB668330c9a",
+      "txHash": "0x1c0a636351b1b9736b453118211786ea6f33cc7650823b99d3b97ea0a6ea27d2",
+      "blockNumber": 149436879,
+      "gasUsed": "887983",
+      "deployedBytes": 3732,
+      "owner": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b"
     }
   },
   "supersededV310": {
@@ -945,5 +995,5 @@
   "supersededOrder0049Vulnerable": {
     "AgentReferralRouter": "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2"
   },
-  "activeContractCount": 43
+  "activeContractCount": 48
 }
