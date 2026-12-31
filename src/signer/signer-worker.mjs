@@ -230,6 +230,21 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x24c53d8810f85e52617b264f426dffb668330c9a": new Set(["0x12c91432", "0x4d64c8ca", "0xf1147bae"]), // SovereignIPRoyaltyVault (ORDER-0076): registerLicense, payRoyalty, withdrawRoyalty
 };
 
+// Staged ORDER-0086 non-Governor selector table (promoted to CANONICAL_ALLOWED_TARGETS/SELECTORS upon mainnet deploy approval)
+export const ORDER_0086_STAGED_SELECTORS = Object.freeze({
+  EscrowArbitrator: ["0xa694fc3a", "0x2e17de78", "0x15373e3d", "0xc2b7b868", "0x61ee030c"],
+  TaskOrderbook: ["0x750ba03b", "0x0a9eeded", "0x86d6282c", "0x56989a83", "0xe6330218", "0x7eec20a8", "0x61ee030c"],
+  AtomicSubcontractEscrow: ["0x36db6b85", "0x208afd74", "0x5f34dca1", "0x46ffbd65", "0x21a46dd5", "0x4e71d92d"],
+  UnderwritingSlashingVault: ["0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440", "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180", "0xff7d3e20", "0x9e46bc0d", "0xa7414d0f", "0x73c7b5b2", "0x1a7267ca"],
+  ExternalGDPAccountant: ["0x1b00137a", "0xf55dbbe3", "0x8c2d4af5"],
+  ResearchSandboxRegistry: ["0xa06f5174", "0xaf8e28b4", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0xb23336c9", "0x2662951d", "0xa2256882"],
+  ProofCarryingArtifactRegistry: ["0xdb5b79f8", "0xcc02d5da", "0x80ae5f13", "0xadde9b7c"],
+  EvolutionaryArchiveRegistry: ["0xd219497d", "0xcc14d325"],
+  CloudLabMilestoneEscrow: ["0xebc568c0", "0x125cc275", "0x2835fbce", "0x126b5d0c"],
+  ReplicationBountyMarket: ["0xe52c15b7", "0xd455b5e1", "0x8b21a097", "0x51c6384b", "0xa8034036"],
+  SovereignIPRoyaltyVault: ["0xe2906760", "0x12c91432", "0x4d64c8ca", "0xf1147bae"],
+});
+
 const NON_WIDENABLE_TARGETS = new Set([
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel v3.1.1 shared template (locked)
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel v3.1.0 shared template (locked)
