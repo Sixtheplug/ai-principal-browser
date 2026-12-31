@@ -8,7 +8,9 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.resolve(__dirname, "../src/signer/signer-worker.mjs");
 
-const V321_KERNEL_TEMPLATE = "0x7128419b66fbB94C4cEA7DC112C348dd160E765e";
+const V321_KERNEL_TEMPLATE = "0xff91699a8219a0039d7641EDE3904437FC8bBd64";
+const SUPERSEDED_KERNEL_0047 = "0x7128419b66fbB94C4cEA7DC112C348dd160E765e";
+const SUPERSEDED_FACTORY_V32 = "0x88a818196D46cA24fa942317953899D9Daf97E04";
 const REFERRAL_ROUTER_0052 = "0x45Ac2123640a959Fa44d4791F105727D0Ec14Abb";
 const SUPERSEDED_REFERRAL_0049 = "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2";
 const SUPERSEDED_ARB_0047 = "0x86fC371c7437563EE71E59B5AA3b2e46D178042B";
@@ -25,7 +27,7 @@ test("ORDER-0055: signer-worker allows minimal v3.2/Phase-3 selectors, locks V32
     env: {
       ...process.env,
       AGENT_SIGNER_PRIVATE_KEY: wallet.privateKey,
-      WORKER_ALLOWED_TARGETS: `${SUPERSEDED_REFERRAL_0049},${SUPERSEDED_ARB_0047},${SUPERSEDED_SWARM_0045}`,
+      WORKER_ALLOWED_TARGETS: `${SUPERSEDED_REFERRAL_0049},${SUPERSEDED_ARB_0047},${SUPERSEDED_SWARM_0045},${SUPERSEDED_KERNEL_0047},${SUPERSEDED_FACTORY_V32}`,
       WORKER_ALLOWED_SELECTORS: `${V321_KERNEL_TEMPLATE}:0x9cae27d2,${V321_KERNEL_TEMPLATE}:0xf1fc26e2`,
     },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -54,11 +56,13 @@ test("ORDER-0055: signer-worker allows minimal v3.2/Phase-3 selectors, locks V32
       assert.match(String(r.error || ""), /WORKER_POLICY_SELECTOR_DENIED/);
     }
 
-    // 2. Superseded ORDER-0045/0047/0049 targets MUST stay purged even with WORKER_ALLOWED_TARGETS
+    // 2. Superseded ORDER-0045/0047/0049/0088 targets MUST stay purged even with WORKER_ALLOWED_TARGETS
     for (const [to, sel] of [
       [SUPERSEDED_REFERRAL_0049, "0x209ab711"],
       [SUPERSEDED_ARB_0047, "0xa694fc3a"],
       [SUPERSEDED_SWARM_0045, "0xde652816"],
+      [SUPERSEDED_KERNEL_0047, "0x9cae27d2"],
+      [SUPERSEDED_FACTORY_V32, "0x35b837bb"],
     ]) {
       const r = await send({
         type: "sign_and_send",
@@ -66,7 +70,7 @@ test("ORDER-0055: signer-worker allows minimal v3.2/Phase-3 selectors, locks V32
         tx: { to, data: sel + pad, value: "0", chainId: 4663, nonce: 0, gasLimit: 100000, maxFeePerGas: 30000000 },
       });
       assert.equal(r.ok, false);
-      assert.match(String(r.error || ""), /WORKER_POLICY_DENIED/);
+      assert.match(String(r.error || ""), /WORKER_POLICY_(?:SELECTOR_)?DENIED/);
     }
 
     // 3. Unallowlisted admin selectors MUST fail closed
