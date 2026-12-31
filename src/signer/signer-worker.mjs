@@ -51,9 +51,9 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x636157049cf7c5349f370d76141444adf0dfbc1d", // EscrowArbitrator (ORDER-0086)
     "0x72f8e0d8303a79b50a148d0fc607d88e22dadbed", // TaskOrderbook (ORDER-0086)
     "0xad057cca4dd599f35fc776bba99464ef9b53e560", // PolicyModuleFactory (ORDER-0047)
-    "0xff91699a8219a0039d7641ede3904437fc8bbd64", // PrincipalRiskKernelV321 (ORDER-0088 shared template — locked)
+    "0x80976c5f662559cb4feb76bbb726e0c3f9a95070", // PrincipalRiskKernelV321 (ORDER-0090 shared template — locked)
     "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795", // StrategySealRegistry (ORDER-0047)
-    "0x5d645e499ed58d652d59a3acfe4e95b91589aeff", // PrincipalAccountFactoryV32 (ORDER-0088)
+    "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24", // PrincipalAccountFactoryV32 (ORDER-0090)
     "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d", // MorphoYieldDriverV32 (ORDER-0045)
     "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557", // UniswapStockSwapDriverV32 (ORDER-0064)
     "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4", // LighterHedgeDriverV32 (ORDER-0045)
@@ -208,9 +208,9 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x636157049cf7c5349f370d76141444adf0dfbc1d": new Set(["0xa694fc3a", "0x2e17de78", "0x15373e3d", "0xc2b7b868", "0x61ee030c"]), // EscrowArbitrator (ORDER-0086): stake, unstake, castVote, resolveDispute, finalizeUnresolvedDispute
   "0x72f8e0d8303a79b50a148d0fc607d88e22dadbed": new Set(["0x750ba03b", "0x0a9eeded", "0x86d6282c", "0x56989a83", "0xe6330218", "0x7eec20a8", "0x61ee030c"]), // TaskOrderbook (ORDER-0086): createTask, submitWork, dispute, finalizeDispute, releaseOptimistic, cancelTask, finalizeUnresolvedDispute
   "0xad057cca4dd599f35fc776bba99464ef9b53e560": new Set(["0xde652816"]), // PolicyModuleFactory: deployPolicyModule
-  "0xff91699a8219a0039d7641ede3904437fc8bbd64": new Set(), // PrincipalRiskKernelV321 shared template (ORDER-0088 hard-blocked — no direct writes)
+  "0x80976c5f662559cb4feb76bbb726e0c3f9a95070": new Set(), // PrincipalRiskKernelV321 shared template (ORDER-0090 hard-blocked — no direct writes)
   "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795": new Set(["0xd2fe8e31", "0x3579062b"]), // StrategySealRegistry: commitStrategy, revealStrategy
-  "0x5d645e499ed58d652d59a3acfe4e95b91589aeff": new Set(["0x08b1bb13", "0x79e14803", "0xc36df058"]), // PrincipalAccountFactoryV32 (ORDER-0088): spawnPrincipal, bindKernel, approveChildSpawn
+  "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24": new Set(["0x08b1bb13", "0x79e14803", "0xc36df058"]), // PrincipalAccountFactoryV32 (ORDER-0090): spawnPrincipal, bindKernel, approveChildSpawn
   "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d": new Set(["0x93bd21da", "0xdbacf68a", "0xab31978f"]), // MorphoYieldDriverV32: depositUsdg, withdrawUsdg, withdrawYield
   "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557": new Set(["0xd24147bf", "0x94a005df"]), // UniswapStockSwapDriverV32: buyStockToken, sellStockToken
   "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4": new Set(["0x05aa60c8"]), // LighterHedgeDriverV32: depositMarginUsdg
@@ -250,7 +250,9 @@ const NON_WIDENABLE_TARGETS = new Set([
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel v3.1.0 shared template (locked)
   "0x7128419b66fbb94c4cea7dc112c348dd160e765e", // PrincipalRiskKernel v3.2.1 shared template (locked — ORDER-0055, superseded by ORDER-0088)
   "0x88a818196d46ca24fa942317953899d9daf97e04", // PrincipalAccountFactoryV32 (v3.2, superseded by ORDER-0088)
-  "0xff91699a8219a0039d7641ede3904437fc8bbd64", // PrincipalRiskKernelV321 shared template (locked — ORDER-0088)
+  "0xff91699a8219a0039d7641ede3904437fc8bbd64", // PrincipalRiskKernelV321 shared template (locked — ORDER-0088, superseded by ORDER-0090)
+  "0x5d645e499ed58d652d59a3acfe4e95b91589aeff", // PrincipalAccountFactoryV32 (ORDER-0088, superseded by ORDER-0090)
+  "0x80976c5f662559cb4feb76bbb726e0c3f9a95070", // PrincipalRiskKernelV321 shared template (locked — ORDER-0090)
   "0xaaaafe5479e136098cf4b9971ff9386ed050d930", // IntelTDXDCAPVerifier (view-only)
   "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry (read-only governance firewall)
   "0x847fc435f289648fd2e708c89a73afdf533d52e4", // PrincipalBrowserPolicyModule (ORDER-0064, view-only policy guard)
@@ -293,6 +295,11 @@ function enforceWorkerPolicy(tx) {
   // Explicit unbypassable hard-blocks run BEFORE allowlist checks (ORDER-0013 / ORDER-0021 / ORDER-0055)
   if (data && data !== "0x" && data.length >= 10) {
     const preSel = data.slice(0, 10);
+    if (preSel === "0x230dc4fc" || preSel === "0x4a777619") {
+      throw new Error(
+        `WORKER_POLICY_SELECTOR_DENIED: legacy unscoped sub-agent OpEx selector ${preSel} blocked (#567) — use grantSubAgentSessionScoped (0x81074c99) / releaseSubAgentOpExScoped (0x06312d9f)`
+      );
+    }
     if (V310_UNMIGRATED_LIGHTER_KERNELS.has(to) && preSel === "0xf1fc26e2") {
       throw new Error(
         `WORKER_POLICY_SELECTOR_DENIED: depositLighterMargin (0xf1fc26e2) blocked on unmigrated/locked PrincipalRiskKernel (${to}) — misroutes margin to deployer (#25)`
