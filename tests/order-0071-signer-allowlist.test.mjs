@@ -12,21 +12,22 @@ const TARGETS = {
     denied: ["0x10c1964b", "0xdeadbeef"],
   },
   AtomicSubcontractEscrow: {
-    address: "0xa67a35dbad70b21747fe4774e72661c2dd801d41",
+    address: "0x2fcfc99eaa9c28477f53acc87234dfc1dc7f41fa",
     allowed: ["0x36db6b85", "0x208afd74", "0x5f34dca1", "0x46ffbd65", "0x21a46dd5", "0x4e71d92d"],
     denied: ["0x10c1964b", "0xdeadbeef"],
   },
   ExternalGDPAccountant: {
-    address: "0xf1f89a3359d2340b2298340f8b16fc9692f567cc",
-    allowed: ["0x1619b8ea", "0xa7d6333d"],
+    address: "0x49aef0582eff56cc196107c5f2c69468d82df02a",
+    allowed: ["0x1b00137a", "0xf55dbbe3", "0x8c2d4af5"],
     denied: ["0x10c1964b", "0xdeadbeef"],
   },
   UnderwritingSlashingVault: {
-    address: "0xa29d757cbaf4f31cd1f8328b23fc63354af3cb07",
+    address: "0xc67b791a473401c285a706bf3c306e9465b4fa86",
     allowed: [
       "0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440",
       "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180",
-      "0xb8035f15", "0x4f6dc5f4", "0x1a7267ca",
+      "0xff7d3e20", "0x9e46bc0d", "0xa7414d0f", "0x73c7b5b2",
+      "0x1a7267ca",
     ],
     denied: ["0x0d89f4ba", "0x28492acc", "0xef746e99", "0x4228bd3c", "0x933ae3f8", "0x6b736ab4", "0xdeadbeef"],
   },

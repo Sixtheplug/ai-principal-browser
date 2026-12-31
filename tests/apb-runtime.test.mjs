@@ -3784,7 +3784,7 @@ test("ORDER-0075 (#437): signer-worker hard-blocks depositSandbox (0xa06f5174) o
   const path = await import("node:path");
   const workerPath = path.resolve("src/signer/signer-worker.mjs");
   const RETIRED_SANDBOX = "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E";
-  const ACTIVE_SANDBOX = "0xB11a5a6d82C0A8898AB9BEAB1f7Bc4BaFBa62288";
+  const ACTIVE_SANDBOX = "0x4DF69033781dc21EDa48027dE67DF7eBF5F953Bf";
   const pad = "00".repeat(32);
 
   for (const extraEnv of [
