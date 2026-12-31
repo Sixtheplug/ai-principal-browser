@@ -124,14 +124,45 @@ const DEFAULT_MERCHANT_PRINCIPAL = null;
 const CANONICAL_PRINCIPAL_ACCOUNT_FACTORY_4663 = "0xc14Cf8d1d7daA9f7B4F7FfF02DbBd9F003B6EC31";
 const PRINCIPAL_KERNEL_OF_SELECTOR = "0xd5a71b4c"; // principalKernelOf(uint256)
 const BURN_ADDRESS_LOWER = `0x${"0".repeat(36)}dead`;
-export const DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS = new Set([
-  "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // v3.1.0 PrincipalRiskKernel shared template
-  "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // v3.1.1 sidecar PrincipalRiskKernel shared template
-  "0x7128419b66fbb94c4cea7dc112c348dd160e765e", // v3.2.1 sidecar PrincipalRiskKernel shared template (ORDER-0055)
-  "0x7e709eb68c3226cdda18d83b4853a11751f23032", // v3.0.0 revoked PrincipalRiskKernel template
-  `0x${"0".repeat(40)}`, // zero address
-  BURN_ADDRESS_LOWER, // burn address
-]);
+export function buildDisallowedAuditRootKernelTargets() {
+  const disallowed = new Set([
+    "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // v3.1.0 PrincipalRiskKernel shared template
+    "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // v3.1.1 sidecar PrincipalRiskKernel shared template
+    "0x7128419b66fbb94c4cea7dc112c348dd160e765e", // v3.2.1 sidecar PrincipalRiskKernel shared template (ORDER-0055, retired ORDER-0088)
+    "0x7e709eb68c3226cdda18d83b4853a11751f23032", // v3.0.0 revoked PrincipalRiskKernel template
+    `0x${"0".repeat(40)}`, // zero address
+    BURN_ADDRESS_LOWER, // burn address
+  ]);
+  const rootDir = path.resolve(__dirname, "..");
+  for (const relPath of ["config/robinhood-4663.json", "deployments/robinhood-4663.json"]) {
+    try {
+      const fullPath = path.join(rootDir, relPath);
+      if (!fs.existsSync(fullPath)) continue;
+      const parsed = JSON.parse(fs.readFileSync(fullPath, "utf8"));
+      if (parsed?.deployments?.principalRiskKernel) {
+        disallowed.add(String(parsed.deployments.principalRiskKernel).toLowerCase());
+      }
+      if (parsed?.contracts && typeof parsed.contracts === "object") {
+        for (const [name, entry] of Object.entries(parsed.contracts)) {
+          if (/kernel/i.test(name) && entry?.address) {
+            disallowed.add(String(entry.address).toLowerCase());
+          }
+        }
+      }
+      for (const rev of parsed?.revokedOrDeprecatedAddressesDoNotUse || []) {
+        const addr = typeof rev === "string" ? rev : rev?.address;
+        if (addr && /^0x[0-9a-fA-F]{40}$/.test(addr)) {
+          disallowed.add(addr.toLowerCase());
+        }
+      }
+    } catch {
+      // Fail-safe: static baseline remains enforced even if optional manifest is unreadable
+    }
+  }
+  return disallowed;
+}
+
+export const DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS = buildDisallowedAuditRootKernelTargets();
 
 export function buildStrippedWorkerEnv(sourceEnv = process.env) {
   const clean = {};
@@ -1044,7 +1075,10 @@ export function createBrowserDaemon({
       );
     }
     const lowerKernel = resolvedKernel.toLowerCase();
-    if (DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS.has(lowerKernel)) {
+    if (
+      DISALLOWED_AUDIT_ROOT_KERNEL_TARGETS.has(lowerKernel) ||
+      buildDisallowedAuditRootKernelTargets().has(lowerKernel)
+    ) {
       throw new Error(
         `AUDIT_ROOT_INVALID_KERNEL_TARGET: refusing to anchor commitAuditRoot to shared template, revoked template, zero, or burn address (${resolvedKernel})`
       );
