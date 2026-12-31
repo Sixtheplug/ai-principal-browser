@@ -149,11 +149,11 @@ test("research sandbox keep/discard/crash gate enforces the 25 bps Blood App Spe
 });
 
 const VECTOR_DIGEST = "0xd9481a669561e506cd1e6a9c9451d661c6aab1d69e54fa8da4c054eef2a1ea7e";
-const SANDBOX_COMMITMENT = "0xe492f9cbc186a013706c7d4f788bc4af9f184fc62f0ba43db94d3c54eb20442d";
+const SANDBOX_COMMITMENT = "0x5efcf53871877e1240a3f86d9e65e22f7c2e2e99e36a24747238feccbaad4840";
 const SEAL_COMMITMENT = "0xf5327eb5851e5ebd55c655b84108d7e6335921d56652d4a65efdd13b14a7fe21";
 
 test("ORDER-0068 #418: commitRevealDigest and runResearchExperiment match live ResearchSandboxRegistry.computeCommitment", () => {
-  assert.equal(CANONICAL_FROZEN_SCORER_HASH, "0x45da46a5359eb89f630f25b97a92560ae1d40ae4fed53ff281f68b1603601444");
+  assert.equal(CANONICAL_FROZEN_SCORER_HASH, "0x526573656172636853616e64626f7853636f7265725631000000000000000000");
   const experiment = {
     principal: PRINCIPAL,
     experimentId: "order-0068",
