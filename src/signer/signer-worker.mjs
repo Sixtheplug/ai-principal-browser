@@ -21,7 +21,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe", // NotarizedRegistry
     "0x18a0a42e554877602606c981f466e72919f1b072", // OSTreasuryRouter
     "0x609e2ddae15415b2204fa790f8120a36b012ba39", // ERC8004ValidationRegistry
-    "0x8d5e4c76593d5c2ac03daa75e6ba78cb2cc7c21c", // DriverPackageStore (v3.1.2)
+    "0x554beeff125c634018a67107540672b929ca70c8", // DriverPackageStore (v3.1.2)
     "0x2e69645c6f871d2e5c306fb76523f2fd4a46e52e", // PrincipalCreditBus (ORDER-0064)
     "0x847fc435f289648fd2e708c89a73afdf533d52e4", // PrincipalBrowserPolicyModule (ORDER-0064, view-only)
     "0x575a867c2c91274de650a21ed1d287da7dc2fb50", // UniswapStockSwapDriver
@@ -38,9 +38,9 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
     "0x3baa9c7290f76c250b6ef66dd667b8915ab0726b", // X402SettlementProofDriver (ORDER-0078 #459)
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31", // PrincipalAccountFactory v3.1.1
-    "0xf5cf34dee6555606d33133859dd21508fcee016b", // PrincipalEvolutionGovernor v3.1.1
+    "0xfa91455f92c740c35a45efa7506c29b37e67bfa1", // PrincipalEvolutionGovernor v3.1.1
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586", // PrincipalOSBondingCurve (v3.1.1)
-    "0xa9de6799adda97bf948c598e98bbf69216ee1ea5", // ERC8004IdentityRegistry (v3.1.1)
+    "0xe0953dc01384866745f32744d02e4f84633f3f86", // ERC8004IdentityRegistry (v3.1.1)
     "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel (v3.1.1 shared template — locked)
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4", // PrincipalOSToken (v3.1.1)
     "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227", // ERC8004ReputationRegistry (ORDER-0082)
@@ -56,16 +56,16 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x89e1d287331a354de555ad8b4e9cb5ccd75daf8d", // Principal #10 factory kernel clone (#624)
     // ORDER-0055/0066/0071 staged promotion: live hardened v3.2 / Phase-3 sidecars plus ResearchSandboxRegistry & Capital Markets Suite (verified 43/43 Chain 4663 bytecode)
     "0xfc14cc7e8ff4bb9e80896e0542078d71a3293bfd", // AgentReferralRouter (ORDER-0052)
-    "0xc275d73873c7487a33172a7418cf5f8854bac1b8", // EscrowArbitrator (ORDER-0086)
-    "0xa7ba8ad0bacf72123321dd3ed88361e5225458e0", // TaskOrderbook (ORDER-0086)
+    "0xb7abc4d592097830dc024e232b12de6b8a159431", // EscrowArbitrator (ORDER-0086)
+    "0x07465a5b776d2fbe18f6bca04b178299086d6f9c", // TaskOrderbook (ORDER-0086)
     "0xad057cca4dd599f35fc776bba99464ef9b53e560", // PolicyModuleFactory (ORDER-0047)
     "0x80976c5f662559cb4feb76bbb726e0c3f9a95070", // PrincipalRiskKernelV321 (ORDER-0090 shared template — locked)
     "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795", // StrategySealRegistry (ORDER-0047)
-    "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24", // PrincipalAccountFactoryV32 (ORDER-0090)
+    "0x95c73bb4ec7962de03b480b434d7b409ba5d862a", // PrincipalAccountFactoryV32 (ORDER-0090)
     "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d", // MorphoYieldDriverV32 (ORDER-0045)
     "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557", // UniswapStockSwapDriverV32 (ORDER-0064)
     "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4", // LighterHedgeDriverV32 (ORDER-0045)
-    "0xc060d44abead6c97bb9511f767da2fe62d557b1c", // SwarmFactory (ORDER-0045)
+    "0xad277fe6e6f2708e8a800a295ff3ad9f584c7814", // SwarmFactory (ORDER-0045)
     "0x0406491dacd7f931f2e9796f37b9b83431b559c6", // AgoraFeed (ORDER-0045)
     "0xe594406e9445aacf78d910b1be19700d3ba76861", // ComputeStream (ORDER-0045)
     "0x8d48bc8084f419e2a9da6071c05b62508fa2dd67", // ResearchSandboxRegistry (ORDER-0086)
@@ -159,7 +159,7 @@ const DYNAMIC_FACTORY_CLONES = new Set();
 
 export async function resolveDynamicFactoryClone(
   cloneAddress,
-  { rpcCallFn, factoryAddress = "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24" } = {}
+  { rpcCallFn, factoryAddress = "0x95c73bb4ec7962de03b480b434d7b409ba5d862a" } = {}
 ) {
   const clone = String(cloneAddress || "").trim().toLowerCase();
   if (!/^0x[0-9a-f]{40}$/.test(clone)) return { ok: false, clone, reason: "INVALID_ADDRESS" };
@@ -217,7 +217,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   // ERC8004ValidationRegistry
   "0x609e2ddae15415b2204fa790f8120a36b012ba39": new Set(["0xcfca9e66", "0xdd85c37b"]), // validationRequest, submitValidation
   // DriverPackageStore (v3.1.2)
-  "0x8d5e4c76593d5c2ac03daa75e6ba78cb2cc7c21c": new Set(["0x6ede85a1", "0x900e92c4", "0x0700f1e2", "0xce018212"]), // submitPackage, claimRoyalty
+  "0x554beeff125c634018a67107540672b929ca70c8": new Set(["0x6ede85a1", "0x900e92c4", "0x0700f1e2", "0xce018212", "0x00343c87"]), // submitPackage, claimRoyalty
   // PrincipalCreditBus
   "0x2e69645c6f871d2e5c306fb76523f2fd4a46e52e": new Set(["0xc4a390c7", "0x34385d42", "0x0cff1a81", "0x112eda78", "0x4e71d92d"]), // openRepo, repayRepo, openFundedRepo, repayFundedRepo, claim
   // PrincipalBrowserPolicyModule (view-only policy guard)
@@ -243,9 +243,9 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator
   "0x3baa9c7290f76c250b6ef66dd667b8915ab0726b": new Set(["0x4766f817", "0x0d0b57df"]), // X402SettlementProofDriver (ORDER-0078 #459: settleX402Payment, settleX402PaymentWithNonce)
   "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31": new Set(["0x08b1bb13", "0x79e14803"]), // PrincipalAccountFactory v3.1.1
-  "0xf5cf34dee6555606d33133859dd21508fcee016b": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // PrincipalEvolutionGovernor v3.1.1
+  "0xfa91455f92c740c35a45efa7506c29b37e67bfa1": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // PrincipalEvolutionGovernor v3.1.1
   "0x2e01354c1a5f996f0a110f36e20cde93d1b80586": new Set(["0xd96a094a", "0xd79875eb"]), // PrincipalOSBondingCurve v3.1.1
-  "0xa9de6799adda97bf948c598e98bbf69216ee1ea5": new Set(["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"]), // ERC8004IdentityRegistry v3.1.1
+  "0xe0953dc01384866745f32744d02e4f84633f3f86": new Set(["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"]), // ERC8004IdentityRegistry v3.1.1
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39": new Set(), // PrincipalRiskKernel v3.1.1 shared template (locked — no direct writes)
   "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4": new Set(["0xa9059cbb", "0x095ea7b3"]), // PrincipalOSToken v3.1.1: transfer, approve
   "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry (ORDER-0082): postFeedback only
@@ -261,16 +261,16 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x89e1d287331a354de555ad8b4e9cb5ccd75daf8d": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #10 factory kernel clone (#624)
   // ORDER-0055 staged promotion: minimal explicit 4-byte selectors for 13 live hardened v3.2 / Phase-3 sidecars
   "0xfc14cc7e8ff4bb9e80896e0542078d71a3293bfd": new Set(["0x209ab711", "0x17a7284d", "0x05eaab4b", "0x1d583e0d"]), // AgentReferralRouter: registerReferral, recordQualifiedFee, claimReferralRewards, fundRewardPool
-  "0xc275d73873c7487a33172a7418cf5f8854bac1b8": new Set(["0xa694fc3a", "0x2e17de78", "0x15373e3d", "0xc2b7b868", "0x61ee030c"]), // EscrowArbitrator (ORDER-0086): stake, unstake, castVote, resolveDispute, finalizeUnresolvedDispute
-  "0xa7ba8ad0bacf72123321dd3ed88361e5225458e0": new Set(["0x750ba03b", "0x0a9eeded", "0x86d6282c", "0x56989a83", "0xe6330218", "0x7eec20a8", "0x61ee030c"]), // TaskOrderbook (ORDER-0086): createTask, submitWork, dispute, finalizeDispute, releaseOptimistic, cancelTask, finalizeUnresolvedDispute
+  "0xb7abc4d592097830dc024e232b12de6b8a159431": new Set(["0xa694fc3a", "0x2e17de78", "0x15373e3d", "0xc2b7b868", "0x61ee030c"]), // EscrowArbitrator (ORDER-0086): stake, unstake, castVote, resolveDispute, finalizeUnresolvedDispute
+  "0x07465a5b776d2fbe18f6bca04b178299086d6f9c": new Set(["0x750ba03b", "0x0a9eeded", "0x86d6282c", "0x56989a83", "0xe6330218", "0x7eec20a8", "0x61ee030c"]), // TaskOrderbook (ORDER-0086): createTask, submitWork, dispute, finalizeDispute, releaseOptimistic, cancelTask, finalizeUnresolvedDispute
   "0xad057cca4dd599f35fc776bba99464ef9b53e560": new Set(["0xde652816"]), // PolicyModuleFactory: deployPolicyModule
   "0x80976c5f662559cb4feb76bbb726e0c3f9a95070": new Set(), // PrincipalRiskKernelV321 shared template (ORDER-0090 hard-blocked — no direct writes)
   "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795": new Set(["0xd2fe8e31", "0x3579062b"]), // StrategySealRegistry: commitStrategy, revealStrategy
-  "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24": new Set(["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"]), // PrincipalAccountFactoryV32 (ORDER-0090): spawnPrincipal, bindKernel, approveChildSpawn
+  "0x95c73bb4ec7962de03b480b434d7b409ba5d862a": new Set(["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"]), // PrincipalAccountFactoryV32 (ORDER-0090): spawnPrincipal, bindKernel, approveChildSpawn
   "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d": new Set(["0x93bd21da", "0xdbacf68a", "0xab31978f"]), // MorphoYieldDriverV32: depositUsdg, withdrawUsdg, withdrawYield
   "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557": new Set(["0xd24147bf", "0x94a005df"]), // UniswapStockSwapDriverV32: buyStockToken, sellStockToken
   "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4": new Set(["0x05aa60c8"]), // LighterHedgeDriverV32: depositMarginUsdg
-  "0xc060d44abead6c97bb9511f767da2fe62d557b1c": new Set(["0xf4500675"]), // SwarmFactory: createSwarm
+  "0xad277fe6e6f2708e8a800a295ff3ad9f584c7814": new Set(["0xf4500675"]), // SwarmFactory: createSwarm
   "0x0406491dacd7f931f2e9796f37b9b83431b559c6": new Set(["0xce8bcd19"]), // AgoraFeed: publish
   "0xe594406e9445aacf78d910b1be19700d3ba76861": new Set(["0xf0ca465a", "0x2e1a7d4d", "0x40e58ee5"]), // ComputeStream: createStream, withdraw, cancel
   "0x8d48bc8084f419e2a9da6071c05b62508fa2dd67": new Set(["0xa06f5174", "0xaf8e28b4", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0xb23336c9", "0x2662951d", "0xa2256882", "0xb8ff761e"]), // ResearchSandboxRegistry (ORDER-0086): depositSandbox, withdrawSandbox, setBaseline, commitManifest, revealManifest, submitOosReceipt, proposePromotion, activatePromotion
@@ -316,6 +316,17 @@ export const ORDER_0096_STAGED_SELECTORS = Object.freeze({
   ExternalGDPAccountant: ["0x1b00137a", "0xf55dbbe3", "0x8c2d4af5", "0x4b9a6959"],
   ERC8004IdentityRegistry: ["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"], // + initiate/accept/cancelSovereignRotation (#429)
   PrincipalAccountFactoryV32: ["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"], // + rebindPrincipalKernel (#398/#563)
+});
+
+// Staged ORDER-0098 non-Governor selector table (promoted upon mainnet deploy approval; retires superseded Track A/B & 0xE75A...34F3)
+export const ORDER_0098_STAGED_SELECTORS = Object.freeze({
+  EscrowArbitrator: ["0xa694fc3a", "0x2e17de78", "0x15373e3d", "0xc2b7b868", "0x61ee030c"],
+  TaskOrderbook: ["0x750ba03b", "0x0a9eeded", "0x86d6282c", "0x56989a83", "0xe6330218", "0x7eec20a8", "0x61ee030c"],
+  DriverPackageStore: ["0x6ede85a1", "0x900e92c4", "0x0700f1e2", "0xce018212", "0x00343c87"], // + resolveContestedCanarySlash (#667)
+  SwarmFactory: ["0x0c0e3281"],
+  SwarmTreasury: ["0x5db841a5", "0x22e841d9", "0xa1a74aae"],
+  ERC8004IdentityRegistry: ["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"],
+  PrincipalAccountFactoryV32: ["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"],
 });
 
 const NON_WIDENABLE_TARGETS = new Set([
