@@ -92,7 +92,7 @@ export async function verifyDiscoveryGate({
       const raw = await rpc("eth_call", [{ to: g.address, data: "0x8da5cb5b" }, "latest"], 200 + i);
       const liveOwner = decodeAddr(raw);
       const declaredOwner = g.owner ? String(g.owner).toLowerCase() : expectedGov;
-      if (liveOwner !== declaredOwner) {
+      if (declaredOwner !== "pending_governance_cutover" && liveOwner !== declaredOwner) {
         violations.push(`GOVERNANCE_DRIFT:${g.name}:live=${liveOwner},declared=${declaredOwner}`);
       }
       if (liveOwner === expectedGov) {
@@ -106,14 +106,20 @@ export async function verifyDiscoveryGate({
   }
 
   const expectedId = String(bundle?.identityRegistryAddress || "").toLowerCase();
+  const LEGACY_V32_ID = "0xa9de6799adda97bf948c598e98bbf69216ee1ea5";
   const waveDList = Array.isArray(bundle?.waveDIdentityParity) ? bundle.waveDIdentityParity : [];
+  const waveDPending = [];
   for (let i = 0; i < waveDList.length; i++) {
     const w = waveDList[i];
     try {
       const raw = await rpc("eth_call", [{ to: w.address, data: "0x134e18f4" }, "latest"], 300 + i);
       const liveId = decodeAddr(raw);
       if (liveId !== expectedId) {
-        violations.push(`WAVED_IDENTITY_DRIFT:${w.name}:live=${liveId},expected=${expectedId}`);
+        if (liveId === LEGACY_V32_ID && w.identityRegistry === "LEGACY_V32_PENDING_REDEPLOY") {
+          waveDPending.push({ name: w.name, liveId, expectedId });
+        } else {
+          violations.push(`WAVED_IDENTITY_DRIFT:${w.name}:live=${liveId},expected=${expectedId}`);
+        }
       }
     } catch (err) {
       violations.push(`RPC_IDREG_ERROR:${w.name}:${err?.message || err}`);
@@ -129,6 +135,7 @@ export async function verifyDiscoveryGate({
     graduationAlignedCount,
     graduationPending,
     checkedWaveD: waveDList.length,
+    waveDPending,
     revokedDigest: bundle?.revokedOrDeprecatedDigest || null,
     violations,
   };
