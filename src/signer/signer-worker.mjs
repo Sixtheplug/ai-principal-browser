@@ -310,6 +310,14 @@ export const ORDER_0092_STAGED_SELECTORS = Object.freeze({
   SwarmTreasury: ["0x5db841a5", "0x22e841d9", "0xa1a74aae"],
 });
 
+// Staged ORDER-0096 non-Governor selector table (promoted upon mainnet deploy approval)
+export const ORDER_0096_STAGED_SELECTORS = Object.freeze({
+  UnderwritingSlashingVault: ["0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440", "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180", "0xff7d3e20", "0x9e46bc0d", "0xa7414d0f", "0x73c7b5b2", "0x1a7267ca"],
+  ExternalGDPAccountant: ["0x1b00137a", "0xf55dbbe3", "0x8c2d4af5", "0x4b9a6959"],
+  ERC8004IdentityRegistry: ["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"], // + initiate/accept/cancelSovereignRotation (#429)
+  PrincipalAccountFactoryV32: ["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"], // + rebindPrincipalKernel (#398/#563)
+});
+
 const NON_WIDENABLE_TARGETS = new Set([
   "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30", // superseded ORDER-0092
   "0x45ac2123640a959fa44d4791f105727d0ec14abb", // superseded ORDER-0092
