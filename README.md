@@ -27,10 +27,10 @@ npm run glass     # Starts read-only Glass telemetry console on http://127.0.0.1
 - Endpoints: `POST /v1/chat/completions` and `POST /v1/rpc` (`97/3` `USDG` split to `OSTreasuryRouter`)
 
 ## Surface Architecture & Canonical URLs
-- Hosted Principal Web surface: `https://www.autonomousprincipal.com/principal-web` (`docs/SURFACE_ARCHITECTURE_AND_URLS.md`)
+- Hosted Principal Web surface: `https://www.autonomousprincipal.com/principal-web` ([SURFACE_ARCHITECTURE_AND_URLS.md](https://github.com/Sixtheplug/ai-principal-os/blob/main/docs/SURFACE_ARCHITECTURE_AND_URLS.md))
 - Canonical URLs: `/`, `/principal-os`, `/principal-web`, `/constitution`, `/constitution.md`
 - Founding Source Citation: *The Stage Is Set, Your Move* (Six, The Dreamweaver, Dec 22, 2026; Anchored Dec 30, 2026; SHA-256 `a178c57f9f2fe5ffc7d6aea951f1299ea164fe9f82c6e93d01f07f3a0535f058`; `/constitution#founding-source`; All Rights Reserved — written permission required)
 
 ## Five-Pillar End-State & v3.3 Spec
-- End-State Doctrine: `docs/MACHINE_CIVILIZATION_NORTH_STAR.md` (Economies, Science & Tech, Planetary Infra, Governance, Military & Defense)
-- v3.3 Governance & Lifecycle Spec: `docs/V33_GOVERNANCE_AND_SOVEREIGN_LIFECYCLE_SPEC.md`
+- End-State Doctrine: [MACHINE_CIVILIZATION_NORTH_STAR.md](https://github.com/Sixtheplug/ai-principal-os/blob/main/docs/MACHINE_CIVILIZATION_NORTH_STAR.md) (Economies, Science & Tech, Planetary Infra, Governance, Military & Defense)
+- v3.3 Governance & Lifecycle Spec: [V33_GOVERNANCE_AND_SOVEREIGN_LIFECYCLE_SPEC.md](https://github.com/Sixtheplug/ai-principal-os/blob/main/docs/V33_GOVERNANCE_AND_SOVEREIGN_LIFECYCLE_SPEC.md)
