@@ -318,6 +318,17 @@ export const ORDER_0096_STAGED_SELECTORS = Object.freeze({
   PrincipalAccountFactoryV32: ["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"], // + rebindPrincipalKernel (#398/#563)
 });
 
+// Staged ORDER-0098 non-Governor selector table (promoted upon mainnet deploy approval; retires superseded Track A/B & 0xE75A...34F3)
+export const ORDER_0098_STAGED_SELECTORS = Object.freeze({
+  EscrowArbitrator: ["0xa694fc3a", "0x2e17de78", "0x15373e3d", "0xc2b7b868", "0x61ee030c"],
+  TaskOrderbook: ["0x750ba03b", "0x0a9eeded", "0x86d6282c", "0x56989a83", "0xe6330218", "0x7eec20a8", "0x61ee030c"],
+  DriverPackageStore: ["0x6ede85a1", "0x900e92c4", "0x0700f1e2", "0xce018212", "0x00343c87"], // + resolveContestedCanarySlash (#667)
+  SwarmFactory: ["0x0c0e3281"],
+  SwarmTreasury: ["0x5db841a5", "0x22e841d9", "0xa1a74aae"],
+  ERC8004IdentityRegistry: ["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"],
+  PrincipalAccountFactoryV32: ["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"],
+});
+
 const NON_WIDENABLE_TARGETS = new Set([
   "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30", // superseded ORDER-0092
   "0x45ac2123640a959fa44d4791f105727d0ec14abb", // superseded ORDER-0092
