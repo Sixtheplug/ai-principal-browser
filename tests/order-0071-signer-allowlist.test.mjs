@@ -17,7 +17,7 @@ const TARGETS = {
     denied: ["0x10c1964b", "0xdeadbeef"],
   },
   ExternalGDPAccountant: {
-    address: "0x49aef0582eff56cc196107c5f2c69468d82df02a",
+    address: "0x48f3d669e8804027322124e905be54c9b0a77b91",
     allowed: ["0x1b00137a", "0xf55dbbe3", "0x8c2d4af5"],
     denied: ["0x10c1964b", "0xdeadbeef"],
   },

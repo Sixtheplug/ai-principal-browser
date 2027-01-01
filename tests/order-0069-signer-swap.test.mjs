@@ -5,9 +5,9 @@ import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const WORKER_PATH = fileURLToPath(new URL("../src/signer/signer-worker.mjs", import.meta.url));
-const REGISTRY = "0x4df69033781dc21eda48027de67df7ebf5f953bf";
+const REGISTRY = "0x8d48bc8084f419e2a9da6071c05b62508fa2dd67";
 const RETIRED = "0xb11a5a6d82c0a8898ab9beab1f7bc4bafba62288";
-const SELECTORS = ["0xa06f5174", "0xaf8e28b4", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0xb23336c9", "0x2662951d", "0xa2256882"];
+const SELECTORS = ["0xa06f5174", "0xaf8e28b4", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0xb23336c9", "0x2662951d", "0xa2256882", "0xb8ff761e"];
 
 test("ORDER-0069: signer-worker denies the retired ResearchSandboxRegistry and allows the new one", async () => {
   const src = fs.readFileSync(WORKER_PATH, "utf8");

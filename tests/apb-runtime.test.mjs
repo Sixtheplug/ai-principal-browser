@@ -2846,7 +2846,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
     "0xf5cf34dee6555606d33133859dd21508fcee016b",
-    "0xBf6ac47AAF0Eb63883911e9d7A3cc14eDca125e8",
+    "0x8d5e4C76593D5c2Ac03daa75E6BA78cb2Cc7C21C",
     "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
@@ -2856,7 +2856,7 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0xb8cf2bd3a71c4b0b102e5c7749065cba43924ad1",
     "0xe8bacff5f7d4f6dea502629363184023966b057f",
     "0x250baacc9ea93fe166a00970e87bf05373214378",
-    "0x2527cbE0ed8318DA3120225cE8FF0f8C3cFe0D30",
+    "0x7E0a6C90E4348ed062EB60adF966497C43eE4066",
     "0xaaaafe5479e136098cf4b9971ff9386ed050d930",
     "0x01fA3743124aDd44A8E4Ccd2b1c053454Dd2A60C",
     "0x6C4FCd4C8f0cD0646567154A10296670fff65E22",
@@ -3784,7 +3784,7 @@ test("ORDER-0075 (#437): signer-worker hard-blocks depositSandbox (0xa06f5174) o
   const path = await import("node:path");
   const workerPath = path.resolve("src/signer/signer-worker.mjs");
   const RETIRED_SANDBOX = "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E";
-  const ACTIVE_SANDBOX = "0x4DF69033781dc21EDa48027dE67DF7eBF5F953Bf";
+  const ACTIVE_SANDBOX = "0x8d48bC8084f419E2a9dA6071c05b62508Fa2dd67";
   const pad = "00".repeat(32);
 
   for (const extraEnv of [

@@ -54,5 +54,5 @@ test("replication-verifier: detects falsified claims vs reproduced gains and bui
   const vote = buildArbitratorVoteCalldata({ disputeId: 7, awardWorker: false });
   assert.equal(vote.unsignedOnly, true);
   assert.equal(vote.selector, "0x15373e3d");
-  assert.equal(vote.to, "0x636157049cf7c5349f370d76141444adf0dfbc1d");
+  assert.equal(vote.to, "0xc275d73873c7487a33172a7418cf5f8854bac1b8");
 });

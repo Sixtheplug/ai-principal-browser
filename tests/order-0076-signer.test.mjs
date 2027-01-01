@@ -9,11 +9,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.resolve(__dirname, "../src/signer/signer-worker.mjs");
 
 const ORDER_0076_CASES = [
-  ["ProofCarryingArtifactRegistry", "0xc6f8c5d1786bc035b5976a147b66efc754476428", ["0xdb5b79f8", "0xcc02d5da", "0x80ae5f13", "0xadde9b7c"]],
-  ["EvolutionaryArchiveRegistry", "0x131e248d1f02f8cc93f41b5002d41b5fab72338c", ["0xd219497d", "0xcc14d325"]],
-  ["ReplicationBountyMarket", "0xb97ccaa4045a7bd0ffa1c56051fe492112d4a68e", ["0xe52c15b7", "0xd455b5e1", "0x8b21a097", "0x51c6384b", "0xa8034036"]],
-  ["CloudLabMilestoneEscrow", "0xe779e06bb4a791cd4094e924ecb823c153a7fd26", ["0xebc568c0", "0x125cc275", "0x2835fbce", "0x126b5d0c"]],
-  ["SovereignIPRoyaltyVault", "0x5a3f7e41663024866134bec726786110c458770a", ["0xe2906760", "0x12c91432", "0x4d64c8ca", "0xf1147bae"]],
+  ["ProofCarryingArtifactRegistry", "0x0ab0e8c485473d82ca8b6fe87f99bed6e68cda3d", ["0xdb5b79f8", "0xcc02d5da", "0x80ae5f13", "0xadde9b7c"]],
+  ["EvolutionaryArchiveRegistry", "0x7b75038298deb1bd357fb3eca40392b7b5103317", ["0xd219497d", "0xcc14d325"]],
+  ["ReplicationBountyMarket", "0x512af03223638b585bb2cd0eb46d94f353792876", ["0xe52c15b7", "0xd455b5e1", "0x8b21a097", "0x51c6384b", "0xa8034036"]],
+  ["CloudLabMilestoneEscrow", "0x53f7134abd60ed3a1f19901a8b1a45ddfe4d7c85", ["0xebc568c0", "0x125cc275", "0x2835fbce", "0x126b5d0c"]],
+  ["SovereignIPRoyaltyVault", "0x83c9b47a4fee3289238870f820359f8287c74eed", ["0xe2906760", "0x12c91432", "0x4d64c8ca", "0xf1147bae"]],
 ];
 
 test("ORDER-0076: signer-worker allows exact 5 new contract selectors and fail-closes unknown selectors", async () => {
