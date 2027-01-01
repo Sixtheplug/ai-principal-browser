@@ -613,7 +613,7 @@ test("daemon integration: syncPrincipalTelemetry returns unsigned calldata in re
     assert.equal(res.dispatched, false);
     assert.equal(res.mode, "read-only");
     assert.equal(res.unsignedTx.selector, "0x72365eef");
-    assert.equal(res.unsignedTx.to, "0xE75A6Cc86091bB5CB62250d63Ab5EAC40C0034F3");
+    assert.equal(res.unsignedTx.to, "0xF5cF34DeE6555606d33133859Dd21508FCEE016b");
     assert.equal(res.unsignedTx.unsigned, true);
     assert.equal(res.unsignedTx.data.length, 2 + 8 + 64);
   } finally {
@@ -2842,10 +2842,10 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe",
     "0x18a0a42e554877602606c981f466e72919f1b072",
-    "0xe0953dc01384866745f32744d02E4F84633F3F86",
+    "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
     "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
-    "0xE75A6Cc86091bB5CB62250d63Ab5EAC40C0034F3",
+    "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
     "0x8d5e4C76593D5c2Ac03daa75E6BA78cb2Cc7C21C",
     "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
@@ -3188,7 +3188,7 @@ test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS 
 
   // #101 & #102: v3.1.1 IdentityRegistry & PrincipalRiskKernel defaults
   const payloads = buildBootstrapPayloads({ agentUri: "https://example.com/agent.json", sovereignAddress: derived.address, agentId: 1 });
-  assert.equal(payloads.identityRegistry.to, "0xe0953dc01384866745f32744d02E4F84633F3F86");
+  assert.equal(payloads.identityRegistry.to, "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5");
   const cfg = JSON.parse(fs.readFileSync("config/robinhood-4663.json", "utf8"));
   const dep = JSON.parse(fs.readFileSync("deployments/robinhood-4663.json", "utf8"));
   assert.equal(cfg.deployments.principalRiskKernel, "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39");

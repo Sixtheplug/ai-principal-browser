@@ -56,15 +56,15 @@
     },
     "ERC8004IdentityRegistry": {
       "name": "ERC8004IdentityRegistry",
-      "phase": "v3.3-core",
-      "address": "0xe0953dc01384866745f32744d02E4F84633F3F86",
-      "txHash": "0x09e93ccc4381847a4dd929a332f23aee3096b6330d8c40ae7b4903232984c842",
-      "blockNumber": 151209868,
-      "gasUsed": "978806",
-      "deployedBytes": 4032,
-      "owner": "0xE75A6Cc86091bB5CB62250d63Ab5EAC40C0034F3",
-      "accountFactory": "0x95c73Bb4eC7962DE03B480B434D7b409ba5d862a",
-      "order": "ORDER-0096"
+      "phase": "v3.1-core",
+      "address": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
+      "txHash": "0xceca5a3c32813ed85bb385999d9de1571c2692fb7097bb543bc2c6ccc5f3f33c",
+      "blockNumber": 146422213,
+      "gasUsed": "771036",
+      "deployedBytes": 3082,
+      "originVersion": "v3.1.1",
+      "promotedFrom": "v3.1.1",
+      "replacesV310": "0x29C2D5d592288ac73284e191A1396606AD1dD9A8"
     },
     "ERC8004ReputationRegistry": {
       "name": "ERC8004ReputationRegistry",
@@ -125,17 +125,15 @@
     },
     "PrincipalEvolutionGovernor": {
       "name": "PrincipalEvolutionGovernor",
-      "phase": "v3.3-core",
-      "address": "0xE75A6Cc86091bB5CB62250d63Ab5EAC40C0034F3",
-      "txHash": "0x70b0e2de382b56ce6bc0ee351c2d3dfdd0456a6f72ee1c2d330c4d7c3ea78c13",
-      "blockNumber": 151209943,
-      "gasUsed": "3090082",
-      "deployedBytes": 13553,
-      "accountFactory": "0x95c73Bb4eC7962DE03B480B434D7b409ba5d862a",
-      "identityRegistry": "0xe0953dc01384866745f32744d02E4F84633F3F86",
-      "driverPackageStore": "0x8d5e4C76593D5c2Ac03daa75E6BA78cb2Cc7C21C",
-      "validationRegistry": "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
-      "order": "ORDER-0096"
+      "phase": "v3.1-core",
+      "address": "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
+      "txHash": "0x2254ad101776f465cef947a1fd77c0110f79dc4a985a44c81a6d7c4a14c9fede",
+      "blockNumber": 146422483,
+      "gasUsed": "2715143",
+      "deployedBytes": 11841,
+      "originVersion": "v3.1.1",
+      "promotedFrom": "v3.1.1",
+      "replacesV310": "0xdff1b887181f516e4994464b3397DAf7F730D989"
     },
     "DriverPackageStore": {
       "name": "DriverPackageStore",
@@ -406,15 +404,13 @@
     },
     "PrincipalAccountFactoryV32": {
       "contract": "PrincipalAccountFactory",
-      "address": "0x95c73Bb4eC7962DE03B480B434D7b409ba5d862a",
-      "txHash": "0xa4e94131abcf195db9cd37c50e18d316bc477cb618fdbd50d647b19ac0690156",
-      "blockNumber": 151209908,
-      "gasUsed": "904432",
+      "address": "0xDb98ac5f5bCaDcb006021D4F2362239FF4504a24",
+      "txHash": "0x97ebdff3369f424bd9c8a2d3c122762eb8d062c77bc30cee640238a5b4b3ca37",
+      "blockNumber": 150441145,
+      "gasUsed": "837020",
       "status": 1,
-      "deployedBytes": 3796,
-      "identityRegistry": "0xe0953dc01384866745f32744d02E4F84633F3F86",
-      "kernelImplementation": "0x80976c5F662559CB4FeB76bBb726e0C3f9A95070",
-      "order": "ORDER-0096"
+      "deployedBytes": 3486,
+      "order": "ORDER-0090"
     },
     "MorphoYieldDriverV32": {
       "contract": "MorphoYieldDriver",
@@ -1032,10 +1028,7 @@
     "0xd6726472d0bdace615393643d307ff1892dc2274",
     "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8",
     "0xc67b791a473401c285a706bf3c306e9465b4fa86",
-    "0x48f3d669e8804027322124e905be54c9b0a77b91",
-    "0xa9de6799adda97bf948c598e98bbf69216ee1ea5",
-    "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24",
-    "0xf5cf34dee6555606d33133859dd21508fcee016b"
+    "0x48f3d669e8804027322124e905be54c9b0a77b91"
   ],
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {

@@ -36,7 +36,7 @@
     "stage0StipendVault": "0x7E0a6C90E4348ed062EB60adF966497C43eE4066",
     "rhAssetsApi": "https://api.robinhood.com/rhj/assets",
     "x402SettlementProofDriver": "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
-    "erc8004IdentityRegistry": "0xe0953dc01384866745f32744d02E4F84633F3F86",
+    "erc8004IdentityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
     "strategySealRegistry": "0xd9CDBB5f7D3E4a8ad9887597DdDF7d21A8c5E795",
     "researchSandboxRegistry": "0x8d48bC8084f419E2a9dA6071c05b62508Fa2dd67",
     "principalCreditBus": "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
@@ -224,10 +224,7 @@
     "0xd6726472d0bdace615393643d307ff1892dc2274",
     "0xbf6ac47aaf0eb63883911e9d7a3cc14edca125e8",
     "0xc67b791a473401c285a706bf3c306e9465b4fa86",
-    "0x48f3d669e8804027322124e905be54c9b0a77b91",
-    "0xa9de6799adda97bf948c598e98bbf69216ee1ea5",
-    "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24",
-    "0xf5cf34dee6555606d33133859dd21508fcee016b"
+    "0x48f3d669e8804027322124e905be54c9b0a77b91"
   ],
   "supersededOrder0045Vulnerable": {
     "PolicyModuleFactory": "0xA1259Cf8e2160A84712C3568bC88F12a22893D48",

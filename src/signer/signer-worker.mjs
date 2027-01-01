@@ -38,9 +38,9 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x589b211351aeeeb10e991a59a8247037ad5624a5", // TEEAttestationValidator (v3.1.1)
     "0x3baa9c7290f76c250b6ef66dd667b8915ab0726b", // X402SettlementProofDriver (ORDER-0078 #459)
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31", // PrincipalAccountFactory v3.1.1
-    "0xe75a6cc86091bb5cb62250d63ab5eac40c0034f3", // PrincipalEvolutionGovernor v3.1.1
+    "0xf5cf34dee6555606d33133859dd21508fcee016b", // PrincipalEvolutionGovernor v3.1.1
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586", // PrincipalOSBondingCurve (v3.1.1)
-    "0xe0953dc01384866745f32744d02e4f84633f3f86", // ERC8004IdentityRegistry (v3.1.1)
+    "0xa9de6799adda97bf948c598e98bbf69216ee1ea5", // ERC8004IdentityRegistry (v3.1.1)
     "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel (v3.1.1 shared template — locked)
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4", // PrincipalOSToken (v3.1.1)
     "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227", // ERC8004ReputationRegistry (ORDER-0082)
@@ -61,7 +61,7 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0xad057cca4dd599f35fc776bba99464ef9b53e560", // PolicyModuleFactory (ORDER-0047)
     "0x80976c5f662559cb4feb76bbb726e0c3f9a95070", // PrincipalRiskKernelV321 (ORDER-0090 shared template — locked)
     "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795", // StrategySealRegistry (ORDER-0047)
-    "0x95c73bb4ec7962de03b480b434d7b409ba5d862a", // PrincipalAccountFactoryV32 (ORDER-0090)
+    "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24", // PrincipalAccountFactoryV32 (ORDER-0090)
     "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d", // MorphoYieldDriverV32 (ORDER-0045)
     "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557", // UniswapStockSwapDriverV32 (ORDER-0064)
     "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4", // LighterHedgeDriverV32 (ORDER-0045)
@@ -159,7 +159,7 @@ const DYNAMIC_FACTORY_CLONES = new Set();
 
 export async function resolveDynamicFactoryClone(
   cloneAddress,
-  { rpcCallFn, factoryAddress = "0x95c73bb4ec7962de03b480b434d7b409ba5d862a" } = {}
+  { rpcCallFn, factoryAddress = "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24" } = {}
 ) {
   const clone = String(cloneAddress || "").trim().toLowerCase();
   if (!/^0x[0-9a-f]{40}$/.test(clone)) return { ok: false, clone, reason: "INVALID_ADDRESS" };
@@ -243,9 +243,9 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x589b211351aeeeb10e991a59a8247037ad5624a5": new Set(["0x980dbf03", "0xc0411e93"]), // TEEAttestationValidator
   "0x3baa9c7290f76c250b6ef66dd667b8915ab0726b": new Set(["0x4766f817", "0x0d0b57df"]), // X402SettlementProofDriver (ORDER-0078 #459: settleX402Payment, settleX402PaymentWithNonce)
   "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31": new Set(["0x08b1bb13", "0x79e14803"]), // PrincipalAccountFactory v3.1.1
-  "0xe75a6cc86091bb5cb62250d63ab5eac40c0034f3": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // PrincipalEvolutionGovernor v3.1.1
+  "0xf5cf34dee6555606d33133859dd21508fcee016b": new Set(["0x72365eef", "0xc0615530", "0x6a18ff7a", "0xfe0d94c1", "0x53f798a1"]), // PrincipalEvolutionGovernor v3.1.1
   "0x2e01354c1a5f996f0a110f36e20cde93d1b80586": new Set(["0xd96a094a", "0xd79875eb"]), // PrincipalOSBondingCurve v3.1.1
-  "0xe0953dc01384866745f32744d02e4f84633f3f86": new Set(["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"]), // ERC8004IdentityRegistry v3.1.1
+  "0xa9de6799adda97bf948c598e98bbf69216ee1ea5": new Set(["0xa786b570", "0x8351f199", "0xfe28100b", "0xce1eb2b2", "0xb1988aef"]), // ERC8004IdentityRegistry v3.1.1
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39": new Set(), // PrincipalRiskKernel v3.1.1 shared template (locked — no direct writes)
   "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4": new Set(["0xa9059cbb", "0x095ea7b3"]), // PrincipalOSToken v3.1.1: transfer, approve
   "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry (ORDER-0082): postFeedback only
@@ -266,7 +266,7 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0xad057cca4dd599f35fc776bba99464ef9b53e560": new Set(["0xde652816"]), // PolicyModuleFactory: deployPolicyModule
   "0x80976c5f662559cb4feb76bbb726e0c3f9a95070": new Set(), // PrincipalRiskKernelV321 shared template (ORDER-0090 hard-blocked — no direct writes)
   "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795": new Set(["0xd2fe8e31", "0x3579062b"]), // StrategySealRegistry: commitStrategy, revealStrategy
-  "0x95c73bb4ec7962de03b480b434d7b409ba5d862a": new Set(["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"]), // PrincipalAccountFactoryV32 (ORDER-0090): spawnPrincipal, bindKernel, approveChildSpawn
+  "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24": new Set(["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"]), // PrincipalAccountFactoryV32 (ORDER-0090): spawnPrincipal, bindKernel, approveChildSpawn
   "0xa86545ec98dd1ff380f6ed2b59236d55de4a832d": new Set(["0x93bd21da", "0xdbacf68a", "0xab31978f"]), // MorphoYieldDriverV32: depositUsdg, withdrawUsdg, withdrawYield
   "0x79f0a793bb0f82e7e49b67e76b1d07bbb34a1557": new Set(["0xd24147bf", "0x94a005df"]), // UniswapStockSwapDriverV32: buyStockToken, sellStockToken
   "0x589ed445cd2fd075db7cac6abf1d19a6d0c11ae4": new Set(["0x05aa60c8"]), // LighterHedgeDriverV32: depositMarginUsdg
