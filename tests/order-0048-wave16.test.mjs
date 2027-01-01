@@ -31,8 +31,8 @@ test("ORDER-0048 (#318): selectBestVenueRoute rejects malformed/non-finite/negat
 
 test("ORDER-0048 (#317): browser deployments/robinhood-4663.json matches verified v3.1.2 creation gasUsed & blocks", () => {
   const dep = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../deployments/robinhood-4663.json"), "utf8"));
-  assert.equal(dep.contracts.DriverPackageStore.txHash, "0x1c97696656e5f02890251d28efd64267511e05f4222fed0e57d97f88054927ed");
-  assert.equal(dep.contracts.DriverPackageStore.blockNumber, 151142915);
+  assert.equal(dep.contracts.DriverPackageStore.txHash, "0xa178cfe6b60e9c3407c70df09a18761cc66836a8e14a3962098688fac2aa5bab");
+  assert.equal(dep.contracts.DriverPackageStore.blockNumber, 151274796);
   assert.equal(dep.contracts.DriverPackageStore.gasUsed, "1751572");
 
   assert.equal(dep.contracts.X402SettlementProofDriver.txHash, "0x94416ee60c0b99cb035dbd5669b92b76ad762e07ae737210a3a88aa791455b7d");
