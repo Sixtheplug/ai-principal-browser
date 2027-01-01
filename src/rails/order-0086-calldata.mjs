@@ -74,3 +74,76 @@ export function buildSubmitAssayV2Calldata({ escrowId, observedSpecHash, milesto
     data: "0x125cc275" + head + encodeDynamicBytes(sigHex),
   };
 }
+
+function addressWord(addr, label) {
+  const s = String(addr || "").toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(s) || /^0x0{40}$/.test(s)) {
+    fail("INVALID_ADDRESS", `${label} must be non-zero 20-byte address`);
+  }
+  return s.slice(2).padStart(64, "0");
+}
+
+function encodeUintArray(values) {
+  return uintWord(values.length) + values.map((v) => uintWord(v)).join("");
+}
+
+function encodeAddressArray(values) {
+  return uintWord(values.length) + values.map((v) => addressWord(v, "recipient")).join("");
+}
+
+export function buildCreateStreamCalldata({ recipient, totalAmount, startTime, stopTime }) {
+  const recipWord = addressWord(recipient, "recipient");
+  const amt = BigInt(String(totalAmount ?? ""));
+  const start = BigInt(String(startTime ?? ""));
+  const stop = BigInt(String(stopTime ?? ""));
+  if (amt <= 0n) fail("INVALID_AMOUNT", "totalAmount > 0 required");
+  if (stop <= start) fail("INVALID_WINDOW", "stopTime > startTime required");
+  return {
+    unsignedOnly: true,
+    selector: "0xf0ca465a",
+    method: "createStream(address,uint256,uint64,uint64)",
+    data: "0xf0ca465a" + recipWord + uintWord(amt) + uintWord(start) + uintWord(stop),
+  };
+}
+
+export function buildCreateSwarmCalldata({ memberAgentIds, quorum, recipients, sharesBps }) {
+  if (!Array.isArray(memberAgentIds) || memberAgentIds.length === 0) {
+    fail("INVALID_MEMBERS", "memberAgentIds must be non-empty");
+  }
+  if (!Array.isArray(recipients) || !Array.isArray(sharesBps) || recipients.length === 0 || recipients.length !== sharesBps.length) {
+    fail("INVALID_SPLITS", "recipients and sharesBps must be non-empty arrays of equal length");
+  }
+  const q = BigInt(String(quorum ?? ""));
+  if (q < 1n || q > BigInt(memberAgentIds.length)) {
+    fail("INVALID_QUORUM", "quorum must be between 1 and memberAgentIds.length");
+  }
+  const memberIds = memberAgentIds.map((id) => {
+    const n = BigInt(String(id));
+    if (n < 1n) fail("INVALID_AGENT_ID", "memberAgentIds must be >= 1");
+    return n;
+  });
+  let totalBps = 0n;
+  const bpsWords = sharesBps.map((b) => {
+    const n = BigInt(String(b));
+    if (n < 0n || n > 10000n) fail("INVALID_BPS", "sharesBps element out of range");
+    totalBps += n;
+    return n;
+  });
+  if (totalBps !== 10000n) fail("INVALID_BPS_SUM", "sharesBps must sum to 10000");
+
+  const encMembers = encodeUintArray(memberIds);
+  const encRecipients = encodeAddressArray(recipients);
+  const encBps = encodeUintArray(bpsWords);
+
+  const off0 = 4 * 32;
+  const off1 = off0 + encMembers.length / 2;
+  const off2 = off1 + encRecipients.length / 2;
+  const head = uintWord(off0) + uintWord(q) + uintWord(off1) + uintWord(off2);
+
+  return {
+    unsignedOnly: true,
+    selector: "0xf4500675",
+    method: "createSwarm(uint256[],uint256,address[],uint16[])",
+    data: "0xf4500675" + head + encMembers + encRecipients + encBps,
+  };
+}
