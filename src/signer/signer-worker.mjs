@@ -329,6 +329,30 @@ export const ORDER_0098_STAGED_SELECTORS = Object.freeze({
   PrincipalAccountFactoryV32: ["0x08b1bb13", "0x79e14803", "0xc36df058", "0x03f32fd3"],
 });
 
+// Staged ORDER-0100 non-Governor selector table (promoted upon mainnet deploy approval; adds #715 canary slash arbitration & #714 one-shot legacy import)
+export const ORDER_0100_STAGED_SELECTORS = Object.freeze({
+  EscrowArbitrator: [
+    "0xa694fc3a", // stake(uint256)
+    "0x2e17de78", // unstake(uint256)
+    "0x15373e3d", // castVote(uint256,bool)
+    "0xc2b7b868", // resolveDispute(uint256)
+    "0x61ee030c", // finalizeUnresolvedDispute(uint256)
+    "0x1ff2075b", // openCanarySlashDispute(uint256) (#715)
+    "0x75390ef6", // castCanaryVote(uint256,bool) (#715)
+    "0xfc46072c", // resolveCanaryDispute(uint256) (#715)
+    "0xec106092", // finalizeUnresolvedCanaryDispute(uint256) (#715)
+  ],
+  ERC8004IdentityRegistry: [
+    "0xa786b570",
+    "0x8351f199",
+    "0xfe28100b",
+    "0xce1eb2b2",
+    "0xb1988aef",
+    "0x517fe95a", // importLegacyPrincipals(uint256[],address[],string[]) (#714)
+    "0x29597008", // sealLegacyImport() (#714)
+  ],
+});
+
 const NON_WIDENABLE_TARGETS = new Set([
   "0x2527cbe0ed8318da3120225ce8ff0f8c3cfe0d30", // superseded ORDER-0092
   "0x45ac2123640a959fa44d4791f105727d0ec14abb", // superseded ORDER-0092
