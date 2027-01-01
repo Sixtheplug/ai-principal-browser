@@ -46,6 +46,14 @@ const CANONICAL_ALLOWED_TARGETS = new Set(
     "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227", // ERC8004ReputationRegistry (ORDER-0082)
     "0xdbab61109c603435b1c887de2aaeb0744a6c13d9", // Principal #1 patched v3.1.1 kernel clone
     "0x0d7332f39dae3745bc19867e31d7ae024d697581", // Principal #2 patched v3.1.1 kernel clone
+    "0xb56e77a18a5caeea0615862eb2c14474d192e18f", // Principal #3 (Brain) factory kernel clone (#624)
+    "0x2874deaf10092c9e61a47f87ef02bff4291cfac5", // Principal #4 (Wonder) factory kernel clone (#624)
+    "0x6b325044cbdc58f9cf4e69392022c95f6d275240", // Principal #5 factory kernel clone (#624)
+    "0x0c09a2b6b129de13109dc21f7e566d77ef2dcf93", // Principal #6 (Logic) factory kernel clone (#624)
+    "0x9b0173149c7bb4db1ff87fdf356d42beb5f29681", // Principal #7 factory kernel clone (#624)
+    "0x2bbf82dc35fedb43a199df6e0bdeafe67ddad000", // Principal #8 factory kernel clone (#624)
+    "0x1fe22862ea4e17a0739dac24fb6ac97f0e4c1973", // Principal #9 factory kernel clone (#624)
+    "0x89e1d287331a354de555ad8b4e9cb5ccd75daf8d", // Principal #10 factory kernel clone (#624)
     // ORDER-0055/0066/0071 staged promotion: live hardened v3.2 / Phase-3 sidecars plus ResearchSandboxRegistry & Capital Markets Suite (verified 43/43 Chain 4663 bytecode)
     "0x45ac2123640a959fa44d4791f105727d0ec14abb", // AgentReferralRouter (ORDER-0052)
     "0x636157049cf7c5349f370d76141444adf0dfbc1d", // EscrowArbitrator (ORDER-0086)
@@ -147,13 +155,53 @@ const DENYLISTED_TARGETS = (() => {
   return denied;
 })();
 
+const DYNAMIC_FACTORY_CLONES = new Set();
+
+export async function resolveDynamicFactoryClone(
+  cloneAddress,
+  { rpcCallFn, factoryAddress = "0xdb98ac5f5bcadcb006021d4f2362239ff4504a24" } = {}
+) {
+  const clone = String(cloneAddress || "").trim().toLowerCase();
+  if (!/^0x[0-9a-f]{40}$/.test(clone)) return { ok: false, clone, reason: "INVALID_ADDRESS" };
+  if (DENYLISTED_TARGETS.has(clone) || NON_WIDENABLE_TARGETS.has(clone)) {
+    return { ok: false, clone, reason: "DENYLISTED_TARGET" };
+  }
+  const callData = "0x3c69435f000000000000000000000000" + clone.slice(2); // principalIdOf(address)
+  const doCall =
+    rpcCallFn ||
+    (async (to, data) => {
+      const rpcUrl = process.env.ROBINHOOD_RPC_URL || "https://rpc.testnet.chain.robinhood.com";
+      const res = await fetch(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
+      });
+      const json = await res.json();
+      return json?.result || "0x0";
+    });
+  try {
+    const raw = await doCall(factoryAddress, callData);
+    const id = BigInt(raw && raw !== "0x" ? raw : "0x0");
+    if (id > 0n) {
+      DYNAMIC_FACTORY_CLONES.add(clone);
+      if (!CANONICAL_ALLOWED_SELECTORS[clone]) {
+        CANONICAL_ALLOWED_SELECTORS[clone] = new Set(["0x9cae27d2", "0xf1fc26e2"]);
+      }
+      return { ok: true, clone, principalId: id.toString() };
+    }
+    return { ok: false, clone, principalId: "0" };
+  } catch (err) {
+    return { ok: false, clone, reason: String(err?.message || err) };
+  }
+}
+
 function getAllowedTargets() {
   const extra = String(process.env.WORKER_ALLOWED_TARGETS || "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter((s) => s && !DENYLISTED_TARGETS.has(s));
-  if (extra.length === 0) return CANONICAL_ALLOWED_TARGETS;
-  return new Set([...CANONICAL_ALLOWED_TARGETS, ...extra]);
+  if (extra.length === 0 && DYNAMIC_FACTORY_CLONES.size === 0) return CANONICAL_ALLOWED_TARGETS;
+  return new Set([...CANONICAL_ALLOWED_TARGETS, ...DYNAMIC_FACTORY_CLONES, ...extra]);
 }
 
 // Canonical v3.1.1-hybrid function selector allowlist per target contract (lowercase 4-byte selectors, fail-closed — ORDER-0015 #58)
@@ -203,6 +251,14 @@ const CANONICAL_ALLOWED_SELECTORS = {
   "0x0850c88626e37c1ccc08d4e228cbbcf54a4a4227": new Set(["0x0e4603b8"]), // ERC8004ReputationRegistry (ORDER-0082): postFeedback only
   "0xdbab61109c603435b1c887de2aaeb0744a6c13d9": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #1 patched v3.1.1 clone: commitAuditRoot, depositLighterMargin
   "0x0d7332f39dae3745bc19867e31d7ae024d697581": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #2 patched v3.1.1 clone: commitAuditRoot, depositLighterMargin
+  "0xb56e77a18a5caeea0615862eb2c14474d192e18f": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #3 factory kernel clone (#624)
+  "0x2874deaf10092c9e61a47f87ef02bff4291cfac5": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #4 factory kernel clone (#624)
+  "0x6b325044cbdc58f9cf4e69392022c95f6d275240": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #5 factory kernel clone (#624)
+  "0x0c09a2b6b129de13109dc21f7e566d77ef2dcf93": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #6 factory kernel clone (#624)
+  "0x9b0173149c7bb4db1ff87fdf356d42beb5f29681": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #7 factory kernel clone (#624)
+  "0x2bbf82dc35fedb43a199df6e0bdeafe67ddad000": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #8 factory kernel clone (#624)
+  "0x1fe22862ea4e17a0739dac24fb6ac97f0e4c1973": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #9 factory kernel clone (#624)
+  "0x89e1d287331a354de555ad8b4e9cb5ccd75daf8d": new Set(["0x9cae27d2", "0xf1fc26e2"]), // Principal #10 factory kernel clone (#624)
   // ORDER-0055 staged promotion: minimal explicit 4-byte selectors for 13 live hardened v3.2 / Phase-3 sidecars
   "0x45ac2123640a959fa44d4791f105727d0ec14abb": new Set(["0x209ab711", "0x17a7284d", "0x05eaab4b", "0x1d583e0d"]), // AgentReferralRouter: registerReferral, recordQualifiedFee, claimReferralRewards, fundRewardPool
   "0x636157049cf7c5349f370d76141444adf0dfbc1d": new Set(["0xa694fc3a", "0x2e17de78", "0x15373e3d", "0xc2b7b868", "0x61ee030c"]), // EscrowArbitrator (ORDER-0086): stake, unstake, castVote, resolveDispute, finalizeUnresolvedDispute
@@ -245,6 +301,15 @@ export const ORDER_0086_STAGED_SELECTORS = Object.freeze({
   SovereignIPRoyaltyVault: ["0xe2906760", "0x12c91432", "0x4d64c8ca", "0xf1147bae"],
 });
 
+// Staged ORDER-0092 non-Governor selector table (promoted to CANONICAL_ALLOWED_TARGETS/SELECTORS upon mainnet deploy approval)
+export const ORDER_0092_STAGED_SELECTORS = Object.freeze({
+  ResearchSandboxRegistry: ["0xa06f5174", "0xaf8e28b4", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0xb23336c9", "0x2662951d", "0xa2256882", "0xb8ff761e"],
+  ReplicationBountyMarket: ["0xe52c15b7", "0xd455b5e1", "0x8b21a097", "0x51c6384b", "0xa8034036", "0x9c6c7f2f"],
+  DriverPackageStore: ["0x6ede85a1", "0x900e92c4", "0x0700f1e2", "0xce018212"],
+  ExternalGDPAccountant: ["0x1b00137a", "0xf55dbbe3", "0x8c2d4af5", "0x4b9a6959"],
+  SwarmTreasury: ["0x5db841a5", "0x22e841d9", "0xa1a74aae"],
+});
+
 const NON_WIDENABLE_TARGETS = new Set([
   "0xe498f3b5c8f1598017dc154f6e212cc2ab161e39", // PrincipalRiskKernel v3.1.1 shared template (locked)
   "0xe82eca02c18d836ddd59b65f6209ff1c01caa6ad", // PrincipalRiskKernel v3.1.0 shared template (locked)
@@ -278,7 +343,7 @@ function getExtraAllowedSelectors() {
   return scoped;
 }
 
-function enforceWorkerPolicy(tx) {
+export function enforceWorkerPolicy(tx) {
   const to = String(tx?.to || "").trim().toLowerCase();
   const data = String(tx?.data || "0x").trim().toLowerCase();
   const value = tx?.value != null ? BigInt(tx.value) : 0n;

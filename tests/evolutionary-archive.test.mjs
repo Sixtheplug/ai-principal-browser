@@ -20,7 +20,7 @@ test("evolutionary-archive: enforces proof verification and 25 bps margin gate o
   const root = archive.recordCandidate({ artifactDigest: H1, proofDigest: P1, proofStatus: "PROVED", scoreBps: 100, niche: "alpha" });
   const unverified = archive.recordCandidate({ parentId: root.id, artifactDigest: H2, proofDigest: P1, proofStatus: "UNVERIFIED", scoreBps: 200, niche: "alpha" });
   const tooSmall = archive.recordCandidate({ parentId: root.id, artifactDigest: H2, proofDigest: P1, proofStatus: "PROVED", scoreBps: 124, niche: "alpha" });
-  const valid = archive.recordCandidate({ parentId: root.id, artifactDigest: H2, proofDigest: P1, proofStatus: "PROVED", scoreBps: 125, niche: "beta" });
+  const valid = archive.recordCandidate({ parentId: root.id, artifactDigest: H2, proofDigest: P1, proofStatus: "PROVED", scoreBps: 125, niche: "alpha" });
 
   assert.throws(() => archive.promoteCandidate(999), /UNKNOWN_CANDIDATE/);
   assert.throws(() => archive.promoteCandidate(unverified.id), /UNVERIFIED_CANDIDATE/);

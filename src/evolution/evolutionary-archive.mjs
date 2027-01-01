@@ -36,6 +36,7 @@ export class EvolutionaryArchive {
     if (parentId !== null && parentId !== undefined) {
       const parent = this.getCandidate(parentId);
       if (!parent) fail("UNKNOWN_PARENT_CANDIDATE", String(parentId));
+      if (parent.niche !== String(niche)) fail("PARENT_NICHE_MISMATCH", `${parent.niche} !== ${niche}`);
     }
 
     const res = this.db

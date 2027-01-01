@@ -87,7 +87,6 @@ test("ORDER-0072 (#298, #313): EvolutionaryArchive persists candidates, UCB1/QD 
       niche: "alpha",
     });
     const c2 = arch.recordCandidate({
-      parentId: c1.id,
       artifactDigest: "0x" + "33".repeat(32),
       proofDigest: "0x" + "44".repeat(32),
       proofStatus: "UNVERIFIED",
