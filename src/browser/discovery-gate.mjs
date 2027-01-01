@@ -106,7 +106,11 @@ export async function verifyDiscoveryGate({
   }
 
   const expectedId = String(bundle?.identityRegistryAddress || "").toLowerCase();
-  const LEGACY_V32_ID = "0xa9de6799adda97bf948c598e98bbf69216ee1ea5";
+  const localRevokedSet = new Set(
+    (localManifest?.revokedOrDeprecatedAddressesDoNotUse || []).map((x) =>
+      String(typeof x === "string" ? x : x?.address || "").toLowerCase()
+    )
+  );
   const waveDList = Array.isArray(bundle?.waveDIdentityParity) ? bundle.waveDIdentityParity : [];
   const waveDPending = [];
   for (let i = 0; i < waveDList.length; i++) {
@@ -115,7 +119,7 @@ export async function verifyDiscoveryGate({
       const raw = await rpc("eth_call", [{ to: w.address, data: "0x134e18f4" }, "latest"], 300 + i);
       const liveId = decodeAddr(raw);
       if (liveId !== expectedId) {
-        if (liveId === LEGACY_V32_ID && w.identityRegistry === "LEGACY_V32_PENDING_REDEPLOY") {
+        if (w.identityRegistry === "LEGACY_V32_PENDING_REDEPLOY" && localRevokedSet.has(liveId)) {
           waveDPending.push({ name: w.name, liveId, expectedId });
         } else {
           violations.push(`WAVED_IDENTITY_DRIFT:${w.name}:live=${liveId},expected=${expectedId}`);
