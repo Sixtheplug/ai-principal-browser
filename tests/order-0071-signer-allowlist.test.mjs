@@ -17,12 +17,12 @@ const TARGETS = {
     denied: ["0x10c1964b", "0xdeadbeef"],
   },
   ExternalGDPAccountant: {
-    address: "0x48f3d669e8804027322124e905be54c9b0a77b91",
+    address: "0x8A39f16C5A05b87685bd08710633e6633D1AB47A",
     allowed: ["0x1b00137a", "0xf55dbbe3", "0x8c2d4af5"],
     denied: ["0x10c1964b", "0xdeadbeef"],
   },
   UnderwritingSlashingVault: {
-    address: "0xc67b791a473401c285a706bf3c306e9465b4fa86",
+    address: "0x60146376a623398529d69a44aD7C0e2cc71b2C7E",
     allowed: [
       "0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440",
       "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180",
