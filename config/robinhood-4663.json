@@ -36,17 +36,17 @@
     "stage0StipendVault": "0x7E0a6C90E4348ed062EB60adF966497C43eE4066",
     "rhAssetsApi": "https://api.robinhood.com/rhj/assets",
     "x402SettlementProofDriver": "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b",
-    "erc8004IdentityRegistry": "0xe0953dc01384866745f32744d02E4F84633F3F86",
+    "erc8004IdentityRegistry": "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB",
     "strategySealRegistry": "0xd9CDBB5f7D3E4a8ad9887597DdDF7d21A8c5E795",
-    "researchSandboxRegistry": "0x8d48bC8084f419E2a9dA6071c05b62508Fa2dd67",
+    "researchSandboxRegistry": "0xE1Ce2479F57A6DD4b680F4d034E8B79aA74aB829",
     "principalCreditBus": "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
-    "escrowArbitrator": "0xb7Abc4D592097830dC024E232b12dE6b8A159431",
-    "swarmFactory": "0xad277FE6E6F2708e8a800a295Ff3aD9F584C7814",
-    "computeStream": "0xE594406e9445aaCf78D910b1BE19700d3Ba76861",
+    "escrowArbitrator": "0xc69F6dAd46D274B28C501Be0571F337534BaAa76",
+    "swarmFactory": "0x63bDAf3A11D5eB9184a5E31Dcf05b7c50A87d527",
+    "computeStream": "0xE3133b36Ba633306AD91c83dACFFA6bc9CA7F3AF",
     "pnlRevenueSplitter": "0xb689D4C948e75bB6B2B479cC3d26927922E27b14",
-    "atomicSubcontractEscrow": "0x2fCFc99EAa9C28477F53AcC87234Dfc1dc7F41fA",
-    "externalGDPAccountant": "0x8A39f16C5A05b87685bd08710633e6633D1AB47A",
-    "underwritingSlashingVault": "0x60146376a623398529d69a44aD7C0e2cc71b2C7E",
+    "atomicSubcontractEscrow": "0x073AD9fd258b3eEb15f40F25Ccf2A20b7d80fFf8",
+    "externalGDPAccountant": "0xbEAE455F23372f430Ddf33564473b2FE51037C94",
+    "underwritingSlashingVault": "0x86F18bb772556fe157446f67D8157C704d9c0713",
     "osTreasuryRouter": "0x18A0a42E554877602606c981F466E72919F1B072",
     "usdg": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168"
   },
@@ -78,6 +78,22 @@
     "timezone": "Europe/Berlin",
     "open": "Monday 02:00 CET/CEST",
     "close": "Saturday 02:00 CET/CEST"
+  },
+  "supersededOrder0045Vulnerable": {
+    "PolicyModuleFactory": "0xA1259Cf8e2160A84712C3568bC88F12a22893D48",
+    "PrincipalRiskKernelV32": "0x30b65AFB8C97f5C9D769FBE439AdB9B555AD7878",
+    "EscrowArbitrator": "0x2982Be95Fdd3d76B278065367138DaAF98144D1F",
+    "TaskOrderbook": "0x2c8d71676eeC7D1316f7E8b16894bc37FD131Bc8",
+    "StrategySealRegistry": "0xf45923A05AE82ff2f13D2f22fE4df4F2fa81b427",
+    "AgentReferralRouter": "0x69Bf5B779D129FAc2D76c981124864Cd9BFa8A41"
+  },
+  "supersededOrder0047Vulnerable": {
+    "EscrowArbitrator": "0x86fC371c7437563EE71E59B5AA3b2e46D178042B",
+    "TaskOrderbook": "0xF9DA4Ec070370c5d6c47F0677778A398fF0C2BE7",
+    "AgentReferralRouter": "0xfb51014e11166e082B9BF391FD5028463F6bB793"
+  },
+  "supersededOrder0049Vulnerable": {
+    "AgentReferralRouter": "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2"
   },
   "revokedOrDeprecatedAddressesDoNotUse": [
     "0x8A694a6a87e017860c49739161f0Ce21B0587b9F",
@@ -232,22 +248,16 @@
     "0xF5cF34DeE6555606d33133859Dd21508FCEE016b",
     "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
     "0xDb98ac5f5bCaDcb006021D4F2362239FF4504a24",
-    "0xE75A6Cc86091bB5CB62250d63Ab5EAC40C0034F3"
-  ],
-  "supersededOrder0045Vulnerable": {
-    "PolicyModuleFactory": "0xA1259Cf8e2160A84712C3568bC88F12a22893D48",
-    "PrincipalRiskKernelV32": "0x30b65AFB8C97f5C9D769FBE439AdB9B555AD7878",
-    "EscrowArbitrator": "0x2982Be95Fdd3d76B278065367138DaAF98144D1F",
-    "TaskOrderbook": "0x2c8d71676eeC7D1316f7E8b16894bc37FD131Bc8",
-    "StrategySealRegistry": "0xf45923A05AE82ff2f13D2f22fE4df4F2fa81b427",
-    "AgentReferralRouter": "0x69Bf5B779D129FAc2D76c981124864Cd9BFa8A41"
-  },
-  "supersededOrder0047Vulnerable": {
-    "EscrowArbitrator": "0x86fC371c7437563EE71E59B5AA3b2e46D178042B",
-    "TaskOrderbook": "0xF9DA4Ec070370c5d6c47F0677778A398fF0C2BE7",
-    "AgentReferralRouter": "0xfb51014e11166e082B9BF391FD5028463F6bB793"
-  },
-  "supersededOrder0049Vulnerable": {
-    "AgentReferralRouter": "0xd27912DbB37c2f5F8BB7C644F9d9fc6A86fBc0D2"
-  }
+    "0xE75A6Cc86091bB5CB62250d63Ab5EAC40C0034F3",
+    "0xe0953dc01384866745f32744d02E4F84633F3F86",
+    "0xb7Abc4D592097830dC024E232b12dE6b8A159431",
+    "0x07465a5B776D2fBe18F6Bca04B178299086D6f9c",
+    "0x554bEEff125c634018A67107540672b929Ca70C8",
+    "0xad277FE6E6F2708e8a800a295Ff3aD9F584C7814",
+    "0x60146376a623398529d69a44aD7C0e2cc71b2C7E",
+    "0x8A39f16C5A05b87685bd08710633e6633D1AB47A",
+    "0x2fCFc99EAa9C28477F53AcC87234Dfc1dc7F41fA",
+    "0xE594406e9445aaCf78D910b1BE19700d3Ba76861",
+    "0x8d48bC8084f419E2a9dA6071c05b62508Fa2dd67"
+  ]
 }

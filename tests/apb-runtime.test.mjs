@@ -2842,11 +2842,11 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
     "0xe3ed39b0dfc8f9957881e5c2f60e427b4a7271fe",
     "0x18a0a42e554877602606c981f466e72919f1b072",
-    "0xe0953dc01384866745f32744d02E4F84633F3F86",
+    "0xa9bce721b91f75d1d8bfa53244c4f26209ae88eb",
     "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
     "0xFa91455F92C740c35A45efA7506C29b37E67BFa1",
-    "0x554bEEff125c634018A67107540672b929Ca70C8",
+    "0x70671586b36863a6f88723cbda9570307eff9d42",
     "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
@@ -3188,7 +3188,7 @@ test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS 
 
   // #101 & #102: v3.1.1 IdentityRegistry & PrincipalRiskKernel defaults
   const payloads = buildBootstrapPayloads({ agentUri: "https://example.com/agent.json", sovereignAddress: derived.address, agentId: 1 });
-  assert.equal(payloads.identityRegistry.to, "0xe0953dc01384866745f32744d02E4F84633F3F86");
+  assert.equal(payloads.identityRegistry.to, "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB");
   const cfg = JSON.parse(fs.readFileSync("config/robinhood-4663.json", "utf8"));
   const dep = JSON.parse(fs.readFileSync("deployments/robinhood-4663.json", "utf8"));
   assert.equal(cfg.deployments.principalRiskKernel, "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39");
@@ -3784,7 +3784,7 @@ test("ORDER-0075 (#437): signer-worker hard-blocks depositSandbox (0xa06f5174) o
   const path = await import("node:path");
   const workerPath = path.resolve("src/signer/signer-worker.mjs");
   const RETIRED_SANDBOX = "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E";
-  const ACTIVE_SANDBOX = "0x8d48bC8084f419E2a9dA6071c05b62508Fa2dd67";
+  const ACTIVE_SANDBOX = "0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829";
   const pad = "00".repeat(32);
 
   for (const extraEnv of [

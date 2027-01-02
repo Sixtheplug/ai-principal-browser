@@ -141,7 +141,7 @@ export function computeStrategySealCommitment({ author, asset, directionLong = t
   return keccak256(encoded).toLowerCase();
 }
 
-// Canonical live ResearchSandboxRegistry.frozenScorerHash() at 0x8d48bC8084f419E2a9dA6071c05b62508Fa2dd67.
+// Canonical live ResearchSandboxRegistry.frozenScorerHash() at 0xE1Ce2479F57A6DD4b680F4d034E8B79aA74aB829.
 export const CANONICAL_FROZEN_SCORER_HASH = "0x526573656172636853616e64626f7853636f7265725631000000000000000000";
 
 // ResearchSandboxRegistry.computeCommitment: keccak256(abi.encode(author, asset, manifestDigest, salt, frozenScorerHash))
