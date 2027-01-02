@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.resolve(__dirname, "../src/signer/signer-worker.mjs");
 
 const ORDER_0076_CASES = [
-  ["ProofCarryingArtifactRegistry", "0x0ab0e8c485473d82ca8b6fe87f99bed6e68cda3d", ["0xdb5b79f8", "0xcc02d5da", "0x80ae5f13", "0xadde9b7c"]],
+  ["ProofCarryingArtifactRegistry", "0x6fb406bbeb6070eaebdff643fadf6e225639d4e6", ["0xdb5b79f8", "0xcc02d5da", "0x80ae5f13", "0xadde9b7c"]],
   ["EvolutionaryArchiveRegistry", "0x7b75038298deb1bd357fb3eca40392b7b5103317", ["0xd219497d", "0xcc14d325"]],
   ["ReplicationBountyMarket", "0x512af03223638b585bb2cd0eb46d94f353792876", ["0xe52c15b7", "0xd455b5e1", "0x8b21a097", "0x51c6384b", "0xa8034036"]],
   ["CloudLabMilestoneEscrow", "0x53f7134abd60ed3a1f19901a8b1a45ddfe4d7c85", ["0xebc568c0", "0x125cc275", "0x2835fbce", "0x126b5d0c"]],

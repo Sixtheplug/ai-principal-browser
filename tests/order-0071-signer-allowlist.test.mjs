@@ -22,7 +22,7 @@ const TARGETS = {
     denied: ["0x10c1964b", "0xdeadbeef"],
   },
   UnderwritingSlashingVault: {
-    address: "0x86f18bb772556fe157446f67d8157c704d9c0713",
+    address: "0x42cf4a72fdd8bcd21da6fae5cd7ea146a19075b0",
     allowed: [
       "0x7b0472f0", "0x9e2c8a5b", "0xa6c9ae51", "0x2b0e4440",
       "0xf0efd3ff", "0xa02ebb3f", "0x1344a014", "0x37354180",

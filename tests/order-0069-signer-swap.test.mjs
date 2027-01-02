@@ -5,7 +5,7 @@ import { fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const WORKER_PATH = fileURLToPath(new URL("../src/signer/signer-worker.mjs", import.meta.url));
-const REGISTRY = "0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829";
+const REGISTRY = "0xdb2598f1a09d9c6705d0d3dcdf13d3102f5931cb";
 const RETIRED = "0xb11a5a6d82c0a8898ab9beab1f7bc4bafba62288";
 const SELECTORS = ["0xa06f5174", "0xaf8e28b4", "0xd02a2dee", "0x494a6ef2", "0x08c42efd", "0xb23336c9", "0x2662951d", "0xa2256882", "0xb8ff761e"];
 

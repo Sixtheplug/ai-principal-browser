@@ -39,7 +39,7 @@ function sessions(n, nowSec = 1_800_000_000) {
 test("research sandbox loads StrategySealRegistry from config and builds a deterministic manifest digest", () => {
   const cfg = loadSandboxConfig();
   assert.equal(cfg.strategySealRegistry.toLowerCase(), "0xd9cdbb5f7d3e4a8ad9887597dddf7d21a8c5e795");
-  assert.equal(cfg.researchSandboxRegistry.toLowerCase(), "0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829");
+  assert.equal(cfg.researchSandboxRegistry.toLowerCase(), "0xdb2598f1a09d9c6705d0d3dcdf13d3102f5931cb");
   const a = createExperimentManifest({
     principal: PRINCIPAL,
     experimentId: "exp-1",
@@ -194,7 +194,7 @@ test("ORDER-0068 #418: commitRevealDigest and runResearchExperiment match live R
     candidateComplexity: 4,
   });
   assert.equal(result.registry, loadSandboxConfig().researchSandboxRegistry);
-  assert.equal(result.registry.toLowerCase(), "0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829");
+  assert.equal(result.registry.toLowerCase(), "0xdb2598f1a09d9c6705d0d3dcdf13d3102f5931cb");
   assert.equal(result.commit.commitment, commit.commitment);
   assert.equal(result.commit.commitment, SANDBOX_COMMITMENT);
 });
@@ -238,9 +238,9 @@ test("research sandbox rejects a third weekly promotion and any MANDATE-00 risk 
 test("ORDER-0066: sandbox runner pins the live ResearchSandboxRegistry", async () => {
   const fs = await import("node:fs");
   const cfg = loadSandboxConfig();
-  assert.equal(cfg.researchSandboxRegistry.toLowerCase(), "0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829");
+  assert.equal(cfg.researchSandboxRegistry.toLowerCase(), "0xdb2598f1a09d9c6705d0d3dcdf13d3102f5931cb");
   const worker = fs.readFileSync(new URL("../src/signer/signer-worker.mjs", import.meta.url), "utf8");
-  assert.ok(worker.includes("0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829"));
+  assert.ok(worker.includes("0xdb2598f1a09d9c6705d0d3dcdf13d3102f5931cb"));
   assert.ok(worker.includes("0x494a6ef2"));
 });
 

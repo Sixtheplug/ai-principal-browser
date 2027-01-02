@@ -613,7 +613,7 @@ test("daemon integration: syncPrincipalTelemetry returns unsigned calldata in re
     assert.equal(res.dispatched, false);
     assert.equal(res.mode, "read-only");
     assert.equal(res.unsignedTx.selector, "0x72365eef");
-    assert.equal(res.unsignedTx.to, "0xFa91455F92C740c35A45efA7506C29b37E67BFa1");
+    assert.equal(res.unsignedTx.to, "0xCbcc928f9AdBBfCD2EE60F3B972Cd994cEdf88D1");
     assert.equal(res.unsignedTx.unsigned, true);
     assert.equal(res.unsignedTx.data.length, 2 + 8 + 64);
   } finally {
@@ -2845,8 +2845,8 @@ test("ORDER-0015: signer-worker fails closed on 0xdeadbeef for EVERY active targ
     "0xa9bce721b91f75d1d8bfa53244c4f26209ae88eb",
     "0x609E2ddaE15415B2204Fa790f8120a36B012bA39",
     "0xc14cf8d1d7daa9f7b4f7fff02dbbd9f003b6ec31",
-    "0xFa91455F92C740c35A45efA7506C29b37E67BFa1",
-    "0x70671586b36863a6f88723cbda9570307eff9d42",
+    "0xCbcc928f9AdBBfCD2EE60F3B972Cd994cEdf88D1",
+    "0xe991c3263746126295886c60f9809d8ce49659fd",
     "0x2E69645C6f871d2e5C306fB76523F2FD4A46E52E",
     "0x2e01354c1a5f996f0a110f36e20cde93d1b80586",
     "0xaff0c140597efea5c6e7ce8e5c02eb07d280e0b4",
@@ -3784,7 +3784,7 @@ test("ORDER-0075 (#437): signer-worker hard-blocks depositSandbox (0xa06f5174) o
   const path = await import("node:path");
   const workerPath = path.resolve("src/signer/signer-worker.mjs");
   const RETIRED_SANDBOX = "0xB9b03F7CE485640D78185D57101A6BE8A37A8A3E";
-  const ACTIVE_SANDBOX = "0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829";
+  const ACTIVE_SANDBOX = "0xdb2598f1a09d9c6705d0d3dcdf13d3102f5931cb";
   const pad = "00".repeat(32);
 
   for (const extraEnv of [
