@@ -142,7 +142,7 @@ export function computeStrategySealCommitment({ author, asset, directionLong = t
 }
 
 // Canonical live ResearchSandboxRegistry.frozenScorerHash() at 0xE1Ce2479F57A6DD4b680F4d034E8B79aA74aB829.
-export const CANONICAL_FROZEN_SCORER_HASH = "0x526573656172636853616e64626f7853636f7265725631000000000000000000";
+export const CANONICAL_FROZEN_SCORER_HASH = "0x1111111111111111111111111111111111111111111111111111111111111111";
 
 // ResearchSandboxRegistry.computeCommitment: keccak256(abi.encode(author, asset, manifestDigest, salt, frozenScorerHash))
 export function computeResearchSandboxCommitment({
