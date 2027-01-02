@@ -25,11 +25,11 @@ const CONFIG_4663 = JSON.parse(
   fs.readFileSync(path.resolve(__bootstrapDir, "../config/robinhood-4663.json"), "utf8")
 );
 
-const DEFAULT_RPC = CONFIG_4663.rpcUrl || "https://rpc.mainnet.chain.robinhood.com";
-const DEFAULT_STIPEND_VAULT = CONFIG_4663.contracts?.Stage0StipendVault || "0x7E0a6C90E4348ed062EB60adF966497C43eE4066";
-const DEFAULT_IDENTITY_REGISTRY = CONFIG_4663.contracts?.ERC8004IdentityRegistry || "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB";
-const DEFAULT_SERVICE_DIRECTORY = CONFIG_4663.contracts?.ServiceDirectory || "0x6C4FCd4C8f0cD0646567154A10296670fff65E22";
-const DEFAULT_USDG = CONFIG_4663.usdg || "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
+const DEFAULT_RPC = CONFIG_4663.mainnet?.rpcUrl || "https://rpc.mainnet.chain.robinhood.com";
+const DEFAULT_STIPEND_VAULT = CONFIG_4663.deployments?.stage0StipendVault || "0x7E0a6C90E4348ed062EB60adF966497C43eE4066";
+const DEFAULT_IDENTITY_REGISTRY = CONFIG_4663.deployments?.erc8004IdentityRegistry || "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB";
+const DEFAULT_SERVICE_DIRECTORY = CONFIG_4663.deployments?.serviceDirectory || "0x6C4FCd4C8f0cD0646567154A10296670fff65E22";
+const DEFAULT_USDG = CONFIG_4663.deployments?.usdg || "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 
 const IDENTITY_IFACE = new Interface(["function register(string agentUri)"]);
 const SERVICE_DIR_IFACE = new Interface([

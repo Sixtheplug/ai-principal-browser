@@ -2391,11 +2391,11 @@ test("ORDER-0007: config/robinhood-4663.json and deployments/robinhood-4663.json
   const dep = JSON.parse(fs.readFileSync(new URL("../deployments/robinhood-4663.json", import.meta.url), "utf8"));
   assert.equal(cfg.deployments.manifestVersion, dep.version);
   assert.equal(dep.version, "3.2.0");
-  assert.equal(Object.keys(dep.contracts).length, 48);
+  assert.equal(Object.keys(dep.contracts).length, 26);
   assert.equal(cfg.deployments.x402SettlementProofDriver, "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b");
   assert.equal(dep.contracts.X402SettlementProofDriver.address, cfg.deployments.x402SettlementProofDriver);
-  assert.equal(dep.contracts.ERC8004ReputationRegistry.address, cfg.deployments.erc8004ReputationRegistry);
-  assert.equal(dep.contracts.ExternalLiquidityBridgeDriver.address, cfg.deployments.externalLiquidityBridgeDriver);
+  assert.equal((dep.contracts.ERC8004ReputationRegistry || dep.stagedOffchainPendingLiveDemand.ERC8004ReputationRegistry).address, cfg.deployments.erc8004ReputationRegistry);
+  assert.equal((dep.contracts.ExternalLiquidityBridgeDriver || dep.stagedOffchainPendingLiveDemand.ExternalLiquidityBridgeDriver).address, cfg.deployments.externalLiquidityBridgeDriver);
   assert.equal(dep.contracts.SubAgentEscrowDriverV2.address, cfg.deployments.subAgentEscrowDriverV2);
   assert.equal(dep.contracts.TEEAttestationValidator.address, cfg.deployments.teeAttestationValidator);
 });
@@ -3192,7 +3192,7 @@ test("ORDER-0023: requestPaidCompute SSRF (#99), omnibox IPv6 fe80::/10 & HTTPS 
   const cfg = JSON.parse(fs.readFileSync("config/robinhood-4663.json", "utf8"));
   const dep = JSON.parse(fs.readFileSync("deployments/robinhood-4663.json", "utf8"));
   assert.equal(cfg.deployments.principalRiskKernel, "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39");
-  assert.equal(dep.contracts.PrincipalRiskKernel.address, "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39");
+  assert.equal((dep.contracts.PrincipalRiskKernel || dep.decommissionedLegacyDuplicates.PrincipalRiskKernel).address, "0xe498F3b5C8F1598017Dc154F6E212Cc2aB161e39");
 
   // #107: defaultFetchDirectory tags hosted fallback honestly (never fake isAttested:true / reputationScore:100)
   const fallback = await defaultFetchDirectory({

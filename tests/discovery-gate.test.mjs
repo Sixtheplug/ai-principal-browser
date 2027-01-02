@@ -40,8 +40,11 @@ function makeMockBundle() {
     activeRevokedOverlapCount: 0,
     revokedOrDeprecatedDigest: "sha256:test",
     contracts,
-    graduationGovernance: gradNames.map((name) => ({ name, address: m.contracts[name].address, owner: gov, alignedToGovernor: true })),
-    waveDIdentityParity: ["StateAnchor", "ServiceDirectory", "PrincipalCreditBus"].map((name) => ({ name, address: m.contracts[name].address, identityRegistry: idReg, matchesActiveIdentityRegistry: true })),
+    graduationGovernance: gradNames.map((name) => ({ name, address: (m.contracts[name] || m.stagedOffchainPendingLiveDemand?.[name] || m.decommissionedLegacyDuplicates?.[name] || m.retiredCounterPurpose?.[name]).address, owner: gov, alignedToGovernor: true })),
+    waveDIdentityParity: ["StateAnchor", "ServiceDirectory", "PrincipalCreditBus"].map((name) => {
+      const entry = m.contracts[name] || m.stagedOffchainPendingLiveDemand?.[name];
+      return { name, address: entry.address, identityRegistry: idReg, matchesActiveIdentityRegistry: true };
+    }),
   };
 }
 
@@ -74,7 +77,7 @@ test("ORDER-0039 (#195): verifyDiscoveryGate passes cleanly when all 25 bytecode
   const res = await verifyDiscoveryGate({ proof: bundle, localManifestPath: MANIFEST_PATH, fetchImpl: makeMockFetch(bundle) });
   assert.equal(res.ok, true);
   assert.deepEqual(res.violations, []);
-  assert.equal(res.checkedContracts, 48);
+  assert.equal(res.checkedContracts, 26);
 });
 
 test("ORDER-0039 (#195): verifyDiscoveryGate fails closed on bytecode drift, governance drift & revoked address leak", async () => {

@@ -61,7 +61,11 @@ export function loadRailConfig(configPath = CONFIG_PATH) {
     const addr = String(cfg.deployments?.[key] || "");
     if (!ADDR_RE.test(addr) || addr.toLowerCase() === ZERO_ADDR) fail("MISSING_CONTRACT", key);
     if (denylist.has(addr.toLowerCase())) fail("REVOKED_TARGET", addr);
-    if (String(manifest.contracts?.[name]?.address || "").toLowerCase() !== addr.toLowerCase()) {
+    const manifestEntry =
+      manifest.contracts?.[name] ||
+      manifest.stagedOffchainPendingLiveDemand?.[name] ||
+      manifest.retiredCounterPurpose?.[name];
+    if (String(manifestEntry?.address || "").toLowerCase() !== addr.toLowerCase()) {
       fail("CONTRACT_MANIFEST_MISMATCH", key);
     }
     contracts[key] = addr;

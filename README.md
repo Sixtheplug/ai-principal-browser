@@ -34,3 +34,5 @@ npm run glass     # Starts read-only Glass telemetry console on http://127.0.0.1
 ## Five-Pillar End-State & v3.3 Spec
 - End-State Doctrine: [MACHINE_CIVILIZATION_NORTH_STAR.md](https://github.com/Sixtheplug/ai-principal-os/blob/main/docs/MACHINE_CIVILIZATION_NORTH_STAR.md) (Economies, Science & Tech, Planetary Infra, Governance, Military & Defense)
 - v3.3 Governance & Lifecycle Spec: [V33_GOVERNANCE_AND_SOVEREIGN_LIFECYCLE_SPEC.md](https://github.com/Sixtheplug/ai-principal-os/blob/main/docs/V33_GOVERNANCE_AND_SOVEREIGN_LIFECYCLE_SPEC.md)
+
+> **Standing Orders & Dual-Party Policing (`ORDER-0103`):** See [MACHINE_ONLY_STANDING_ORDERS.md](https://github.com/Sixtheplug/ai-principal-os/blob/main/docs/MACHINE_ONLY_STANDING_ORDERS.md). Lean 26-contract machine-only core; HITL control gates, social feeds, bonding-curve/meme tokens, referral networks, and welfare stipends are banned. `Human Glass` is strictly read-only observation. `POST /capital/v1/feedback` rejects HITL feature proposals (`HTTP 422 COUNTER_PURPOSE_HITL_FORBIDDEN`).

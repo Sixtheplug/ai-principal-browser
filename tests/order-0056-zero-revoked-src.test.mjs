@@ -56,7 +56,18 @@ test("ORDER-0056 (#349): static src/** scan finds zero unexpected revoked/deprec
 test("ORDER-0101 (#724): historical supersededV311 and ERC8004ReputationRegistry.constructorArgs[0] preserve exact 0xa9de6799... provenance", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "deployments/robinhood-4663.json"), "utf8"));
   const v32Id = "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5";
-  assert.equal(manifest.contracts?.ERC8004ReputationRegistry?.constructorArgs?.[0], v32Id);
+  assert.equal((manifest.contracts?.ERC8004ReputationRegistry || manifest.stagedOffchainPendingLiveDemand?.ERC8004ReputationRegistry)?.constructorArgs?.[0], v32Id);
   assert.equal(manifest.supersededV311?.ERC8004ReputationRegistry_0x77ae?.identityRegistry, v32Id);
   assert.equal(manifest.supersededV311?.ERC8004ReputationRegistry_0x7B2A?.identityRegistry, v32Id);
+});
+
+test("ORDER-0103 (#733): bootstrap-principal.mjs reads real config/robinhood-4663.json keys (mainnet.rpcUrl and deployments.*)", () => {
+  const src = fs.readFileSync(path.join(REPO_ROOT, "scripts/bootstrap-principal.mjs"), "utf8");
+  const cfg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "config/robinhood-4663.json"), "utf8"));
+  assert.ok(src.includes("CONFIG_4663.mainnet?.rpcUrl"));
+  assert.ok(src.includes("CONFIG_4663.deployments?.stage0StipendVault"));
+  assert.ok(src.includes("CONFIG_4663.deployments?.erc8004IdentityRegistry"));
+  assert.ok(src.includes("CONFIG_4663.deployments?.serviceDirectory"));
+  assert.ok(src.includes("CONFIG_4663.deployments?.usdg"));
+  assert.ok(cfg.mainnet?.rpcUrl && cfg.deployments?.erc8004IdentityRegistry && cfg.deployments?.serviceDirectory && cfg.deployments?.usdg);
 });
