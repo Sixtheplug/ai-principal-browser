@@ -12,6 +12,7 @@ import {
   CANONICAL_FROZEN_SCORER_HASH,
   runResearchExperiment,
   verifyFrozenScorerHash,
+  verifyScorerArtifactDigest,
   guardSandboxBudget,
   evaluateOosScoreReceipt,
   decideKeepDiscardCrash,
@@ -239,4 +240,12 @@ test("ORDER-0066: sandbox runner pins the live ResearchSandboxRegistry", async (
   const worker = fs.readFileSync(new URL("../src/signer/signer-worker.mjs", import.meta.url), "utf8");
   assert.ok(worker.includes("0xe1ce2479f57a6dd4b680f4d034e8b79aa74ab829"));
   assert.ok(worker.includes("0x494a6ef2"));
+});
+
+test("ORDER-0101 (#723/#728 prep): verifyScorerArtifactDigest verifies exact keccak256 and fails closed on mismatch", () => {
+  const sample = '{"schema":"principal-os/research-scorer-v1"}';
+  const expected = "0x094df650cd634447a478176ae62b56fc91f11e29d79c7e983830f867d10623e9";
+  assert.throws(() => verifyScorerArtifactDigest(sample, expected), (err) => err.code === "SCORER_HASH_MISMATCH");
+  assert.throws(() => verifyScorerArtifactDigest("", expected), (err) => err.code === "SCORER_ARTIFACT_INVALID");
+  assert.throws(() => verifyScorerArtifactDigest(sample, "0x" + "00".repeat(32)), (err) => err.code === "SCORER_HASH_MISMATCH");
 });

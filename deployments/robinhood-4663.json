@@ -84,7 +84,7 @@
       "replacesV311": "0xD00442CB25760F23f832C495412a0e58C204f94c",
       "order": "ORDER-0082",
       "constructorArgs": [
-        "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB",
+        "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
         "0x0000000000000000000000000000000000000000",
         "0x58d04ABa703993f3831adC41FAB313E146a1342F",
         "0x3baa9c7290F76c250B6Ef66dd667B8915aB0726b"
@@ -880,13 +880,13 @@
   "supersededV311": {
     "ERC8004ReputationRegistry_0x77ae": {
       "address": "0x77ae526c5122162358Ab3e0f683699f5b30De595",
-      "identityRegistry": "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB",
+      "identityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
       "matchesActiveV310IdentityRegistry": false,
-      "reason": "Points to empty v3.1.1 sidecar ERC8004IdentityRegistry instead of active v3.1.0 0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB; NOT promoted as active pending ORDER-0008 fix."
+      "reason": "Points to empty v3.1.1 sidecar ERC8004IdentityRegistry instead of active v3.1.0 0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5; NOT promoted as active pending ORDER-0008 fix."
     },
     "ERC8004ReputationRegistry_0x7B2A": {
       "address": "0x7B2AD15eDBC775D5aDF8de50536dFE161CE5dd46",
-      "identityRegistry": "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB",
+      "identityRegistry": "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5",
       "supersededBy": "0xD00442CB25760F23f832C495412a0e58C204f94c",
       "reason": "Pointed to empty v3.1.1 sidecar ERC8004IdentityRegistry."
     }

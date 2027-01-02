@@ -49,5 +49,14 @@ test("ORDER-0056 (#349): static src/** scan finds zero unexpected revoked/deprec
     }
   };
   walk(path.join(REPO_ROOT, "src"));
-  assert.deepEqual(hits, [], `Unexpected revoked addresses in src/**: ${JSON.stringify(hits)}`);
+  walk(path.join(REPO_ROOT, "scripts"));
+  assert.deepEqual(hits, [], `Unexpected revoked addresses in src/** or scripts/**: ${JSON.stringify(hits)}`);
+});
+
+test("ORDER-0101 (#724): historical supersededV311 and ERC8004ReputationRegistry.constructorArgs[0] preserve exact 0xa9de6799... provenance", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "deployments/robinhood-4663.json"), "utf8"));
+  const v32Id = "0xa9de6799ADDa97Bf948c598E98bbF69216eE1EA5";
+  assert.equal(manifest.contracts?.ERC8004ReputationRegistry?.constructorArgs?.[0], v32Id);
+  assert.equal(manifest.supersededV311?.ERC8004ReputationRegistry_0x77ae?.identityRegistry, v32Id);
+  assert.equal(manifest.supersededV311?.ERC8004ReputationRegistry_0x7B2A?.identityRegistry, v32Id);
 });

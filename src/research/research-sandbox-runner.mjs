@@ -204,6 +204,24 @@ export function verifyFrozenScorerHash(expected, actual) {
   return true;
 }
 
+export function verifyScorerArtifactDigest(artifactBytesOrText, expectedKeccak256) {
+  if (!BYTES32_RE.test(String(expectedKeccak256 || "")) || /^0x0{64}$/i.test(String(expectedKeccak256 || ""))) {
+    fail("SCORER_HASH_MISMATCH", "expectedKeccak256 omitted or zero");
+  }
+  if (artifactBytesOrText == null || (typeof artifactBytesOrText !== "string" && !Buffer.isBuffer(artifactBytesOrText) && !(artifactBytesOrText instanceof Uint8Array))) {
+    fail("SCORER_ARTIFACT_INVALID", "scorer artifact must be non-empty string or bytes");
+  }
+  const bytes = typeof artifactBytesOrText === "string" ? Buffer.from(artifactBytesOrText, "utf8") : Buffer.from(artifactBytesOrText);
+  if (bytes.length === 0) {
+    fail("SCORER_ARTIFACT_INVALID", "scorer artifact is empty");
+  }
+  const actualKeccak256 = keccak256(bytes).toLowerCase();
+  if (actualKeccak256 !== String(expectedKeccak256).toLowerCase()) {
+    fail("SCORER_HASH_MISMATCH", `scorer artifact keccak256 mismatch: ${actualKeccak256} !== ${expectedKeccak256}`);
+  }
+  return { ok: true, keccak256: actualKeccak256, byteLength: bytes.length };
+}
+
 export function guardSandboxBudget({
   callCostUsdg6,
   dailySpentUsdg6 = 0,
