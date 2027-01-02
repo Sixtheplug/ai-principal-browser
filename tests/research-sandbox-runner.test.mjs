@@ -154,7 +154,8 @@ const SANDBOX_COMMITMENT = "0xae08881dbcd9a21516ef6c1e0416c7e516ae75fa1ba46f51d7
 const SEAL_COMMITMENT = "0xf5327eb5851e5ebd55c655b84108d7e6335921d56652d4a65efdd13b14a7fe21";
 
 test("ORDER-0068 #418: commitRevealDigest and runResearchExperiment match live ResearchSandboxRegistry.computeCommitment", () => {
-  assert.equal(CANONICAL_FROZEN_SCORER_HASH, "0x1111111111111111111111111111111111111111111111111111111111111111");
+  const LEGACY_PLACEHOLDER = "0x1111111111111111111111111111111111111111111111111111111111111111";
+  assert.equal(CANONICAL_FROZEN_SCORER_HASH, "0x094df650cd634447a478176ae62b56fc91f11e29d79c7e983830f867d10623e9");
   const experiment = {
     principal: PRINCIPAL,
     experimentId: "order-0068",
@@ -165,11 +166,11 @@ test("ORDER-0068 #418: commitRevealDigest and runResearchExperiment match live R
     createdAtUtc: "2026-12-28T00:00:00.000Z",
   };
   const { manifest, digest } = createExperimentManifest(experiment);
-  const commit = commitRevealDigest({ manifest, salt: SALT, manifestDigest: VECTOR_DIGEST });
+  const commit = commitRevealDigest({ manifest, salt: SALT, manifestDigest: VECTOR_DIGEST, frozenScorerHash: LEGACY_PLACEHOLDER });
   assert.equal(commit.commitment, SANDBOX_COMMITMENT);
   assert.equal(commit.manifestDigest, VECTOR_DIGEST);
-  assert.equal(commit.frozenScorerHash, CANONICAL_FROZEN_SCORER_HASH);
-  assert.equal(commitRevealDigest({ manifest, salt: SALT, thesisHash: VECTOR_DIGEST }).commitment, SANDBOX_COMMITMENT);
+  assert.equal(commit.frozenScorerHash, LEGACY_PLACEHOLDER);
+  assert.equal(commitRevealDigest({ manifest, salt: SALT, thesisHash: VECTOR_DIGEST, frozenScorerHash: LEGACY_PLACEHOLDER }).commitment, SANDBOX_COMMITMENT);
   assert.equal(
     commitRevealDigest({ manifest, salt: SALT }).commitment,
     computeResearchSandboxCommitment({ author: PRINCIPAL, asset: ASSET, manifestDigest: digest, salt: SALT })
@@ -183,6 +184,7 @@ test("ORDER-0068 #418: commitRevealDigest and runResearchExperiment match live R
     ...experiment,
     salt: SALT,
     manifestDigest: VECTOR_DIGEST,
+    commitmentScorerHash: LEGACY_PLACEHOLDER,
     directionLong: true,
     budget: { callCostUsdg6: 100_000, sandboxBalanceUsdg6: 10_000_000 },
     sessions: sessions(15, nowSec),
