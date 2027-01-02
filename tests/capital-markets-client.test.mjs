@@ -34,7 +34,7 @@ test("#278 queryCreditLine computes reputation-gated terms from chain reads", as
   assert.equal(out.creditLimitUsdg6, "6000000");
   assert.equal(out.outstandingUsdg6, "1050000");
   assert.equal(out.availableUsdg6, "4950000");
-  assert.ok(calls.includes("0xe0953dc01384866745f32744d02E4F84633F3F86"));
+  assert.ok(calls.some(x => x.toLowerCase() === "0xa9bce721b91f75d1d8bfa53244c4f26209ae88eb"));
   assert.ok(calls.includes("0x0850C88626E37c1cCC08d4E228cBBCf54a4A4227"));
   assert.deepEqual(await queryCreditLine("1", { rpcCall }), out);
 });

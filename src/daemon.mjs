@@ -907,7 +907,7 @@ export function createBrowserDaemon({
     let resolvedAgentId = agentId;
     if ((!resolvedAgentId || Number(resolvedAgentId) < 1) && sovereignAccountAddress && /^0x[0-9a-fA-F]{40}$/.test(sovereignAccountAddress)) {
       try {
-        const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0xe0953dc01384866745f32744d02E4F84633F3F86";
+        const identityAddr = cfg.deployments?.erc8004IdentityRegistry || "0xA9Bce721b91f75d1D8BFA53244c4f26209aE88EB";
         const addrArg = sovereignAccountAddress.toLowerCase().replace(/^0x/, "").padStart(64, "0");
         const idRes = await guardedRpcFetch(targetRpc, {
           method: "POST",
