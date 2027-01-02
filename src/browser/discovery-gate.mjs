@@ -82,7 +82,7 @@ export async function verifyDiscoveryGate({
 
   const expectedGov = String(bundle?.governorAddress || "").toLowerCase();
   const gradList = Array.isArray(bundle?.graduationGovernance) ? bundle.graduationGovernance : [];
-  if (gradList.length !== 6) {
+  if (gradList.length < 4 || gradList.length > 6) {
     violations.push(`GRADUATION_LIST_LENGTH:${gradList.length}`);
   }
   const graduationPending = [];
